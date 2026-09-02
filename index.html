@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pally</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="stylesheet" href="https://webfontworld.github.io/gmarket/GmarketSans.css">
+<script type="text/javascript" charset="UTF-8" src="//t1.daumcdn.net/kas/static/ba.min.js" async></script>
+<style>
+body, * { font-family: 'GmarketSansMedium', sans-serif; }
+</style>
+</head>
+<body class="bg-white text-slate-800">
+<div id="root"></div>
+
+<script>
+// Supabase 라이브러리를 순서대로 시도해서 불러옴 (하나 실패해도 다음 걸로 자동 재시도)
+window.__loadSupabase = function () {
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+  ];
+  function tryLoad(i) {
+    return new Promise((resolve, reject) => {
+      if (i >= urls.length) { reject(new Error('Supabase 라이브러리를 불러오지 못했어요. 인터넷 연결이나 광고 차단 프로그램을 확인해주세요.')); return; }
+      const s = document.createElement('script');
+      s.src = urls[i];
+      s.onload = () => resolve();
+      s.onerror = () => tryLoad(i + 1).then(resolve).catch(reject);
+      document.head.appendChild(s);
+    });
+  }
+  return tryLoad(0);
+};
+</script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+const APP_NAME = "Pally";
+
+/* ---------- 아이콘 ---------- */
+const LogoIcon = () => (
+  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
+    <path d="M3 6a3 3 0 013-3h8a3 3 0 013 3v5a3 3 0 01-3 3H8l-4 3v-3H6a3 3 0 01-3-3V6z" fill="#3C1E1E" fillOpacity="0.25"/>
+    <path d="M9 10a3 3 0 013-3h7a3 3 0 013 3v4a3 3 0 01-3 3h-1v3l-3.5-3H12a3 3 0 01-3-3v-4z" fill="#FEE500"/>
+  </svg>
+);
+const SendIcon = () => (<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>);
+const BackIcon = () => (<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>);
+const PlusIcon = () => (<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"/></svg>);
+const EditIcon = () => (<svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>);
+const TrashIcon = () => (<svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/></svg>);
+const FlagIcon = () => (<svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H9l-2-2H5a2 2 0 00-2 2z"/></svg>);
+
+/* ---------- 이용약관 / 개인정보처리방침 본문 ---------- */
+const TERMS_TEXT = `**시행일: 2026년 08월 24일**
+
+## 제1조 (목적)
+
+이 약관은 Pally(이하 "회사" 또는 "서비스")가 제공하는 AI 캐릭터 대화, 유저 간 채팅, 커뮤니티 등 일체의 서비스(이하 "서비스")의 이용과 관련하여 회사와 이용자의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.
+
+## 제2조 (정의)
+
+1. "서비스"란 회사가 제공하는 AI 페르소나 대화, 1:1 다이렉트 채팅, 랜덤 매칭, 친구/단체채팅, 익명 커뮤니티 게시판 등 일체의 서비스를 말합니다.
+2. "이용자"란 이 약관에 따라 회사와 이용계약을 체결하고 서비스를 이용하는 회원을 말합니다.
+3. "AI 캐릭터"란 회사가 제공하는 인공지능 기반의 대화 상대 페르소나를 말하며, 실존 인물을 지칭하거나 재현하지 않는 가상의 캐릭터입니다.
+4. "콘텐츠"란 이용자가 서비스 내에서 작성·게시·전송하는 게시글, 댓글, 메시지 등 일체의 정보를 말합니다.
+
+## 제3조 (약관의 효력 및 변경)
+
+1. 이 약관은 서비스 화면에 게시하거나 기타의 방법으로 이용자에게 공지함으로써 효력이 발생합니다.
+2. 회사는 관련 법령을 위배하지 않는 범위에서 이 약관을 변경할 수 있으며, 변경 시 적용일자 및 변경사유를 명시하여 최소 7일 전(이용자에게 불리한 변경은 30일 전)에 공지합니다.
+3. 이용자가 변경된 약관에 동의하지 않는 경우, 회원 탈퇴를 요청할 수 있습니다. 공지 후에도 계속 서비스를 이용하는 경우 변경된 약관에 동의한 것으로 봅니다.
+
+## 제4조 (이용계약의 체결 및 이용 제한)
+
+1. 이용계약은 이용자가 약관에 동의하고 회원가입을 신청한 후, 회사가 이를 승낙함으로써 체결됩니다.
+2. 회사는 서비스의 특성상 이용자의 연령대(성인/미성년자)에 따라 이용 가능한 콘텐츠 및 기능을 다르게 제공할 수 있습니다.
+3. 만 14세 미만 아동은 법정대리인의 동의 없이 회원가입할 수 없으며, 회사는 법정대리인의 동의를 확인할 수 없는 경우 가입을 제한하거나 서비스 이용을 제한할 수 있습니다.
+4. 다음 각 호에 해당하는 경우 회사는 회원가입 승낙을 유보하거나 거부할 수 있습니다.
+- 타인의 명의를 도용한 경우
+- 허위 정보를 기재한 경우 (생년월일 등)
+- 이전에 이 약관 위반으로 이용 제한된 이력이 있는 경우
+
+## 제5조 (AI 캐릭터 서비스의 특성 및 면책)
+
+1. AI 캐릭터는 인공지능 기술로 생성되는 대화 응답을 제공하며, 실제 인격을 가진 존재가 아닙니다. 이용자는 이를 명확히 인지하고 서비스를 이용해야 합니다.
+2. AI 캐릭터의 응답은 실시간으로 자동 생성되는 것으로, 그 내용의 정확성, 신뢰성, 완전성을 회사가 보증하지 않습니다.
+3. "상담사st" 등 상담 형태의 AI 캐릭터는 전문 심리상담, 의료, 법률 자문을 대체할 수 없으며, 실제 전문가의 상담이 필요한 경우 관련 전문기관을 이용하시기 바랍니다. 회사는 AI 캐릭터와의 대화로 인해 발생한 결정이나 그 결과에 대해 책임을 지지 않습니다.
+4. 이용자가 자살, 자해, 심각한 정신적 위기 등을 암시하는 대화를 하는 경우, 서비스는 관련 상담 기관 정보를 안내할 수 있으며, 이는 전문적 위기 개입을 대체하지 않습니다.
+5. AI 캐릭터는 실존 인물(연예인, 지인 등)을 지칭하거나 재현하지 않으며, 이용자가 특정 실존 인물을 지칭하도록 유도하는 행위는 금지됩니다.
+
+## 제6조 (유저 간 채팅 및 커뮤니티 이용수칙)
+
+이용자는 서비스 이용 시 다음 행위를 해서는 안 됩니다.
+
+1. 타인의 개인정보(전화번호, 이메일, 메신저 아이디 등)를 게시하거나 요구하는 행위
+2. 미성년자에게 부적절한 내용을 전송하거나, 미성년자를 대상으로 한 부적절한 접근을 시도하는 행위
+3. 타인을 비방, 모욕, 협박하거나 명예를 훼손하는 행위
+4. 음란물, 폭력적 콘텐츠, 혐오 표현을 게시하는 행위
+5. 도배, 스팸, 광고성 메시지를 반복 전송하는 행위
+6. 타인을 사칭하거나 허위 정보를 유포하는 행위
+7. 서비스의 정상적인 운영을 방해하는 행위 (매크로, 봇 사용 등)
+8. 관계 법령에 위반되는 행위
+
+## 제7조 (신고, 차단 및 이용 제한)
+
+1. 이용자는 부적절한 콘텐츠나 이용자를 신고할 수 있으며, 회사는 신고 내용을 검토하여 필요한 조치를 취합니다.
+2. 이용자는 다른 이용자를 차단할 수 있으며, 차단 시 상호 간 대화 및 매칭이 제한됩니다.
+3. 동일 대상에 대한 신고가 누적 5건 이상 접수되는 경우, 회사는 사전 통지 없이 해당 이용자의 서비스 이용을 일정 기간(예: 24시간) 제한할 수 있습니다.
+4. 회사는 제6조를 위반하거나 서비스 운영에 중대한 지장을 초래하는 이용자에 대해 경고, 일시 이용정지, 영구 이용정지 등의 조치를 취할 수 있습니다.
+5. 이용자는 이용 제한 조치에 대해 이의를 제기할 수 있으며, 회사는 이를 검토하여 답변합니다.
+
+## 제8조 (콘텐츠의 권리 및 책임)
+
+1. 이용자가 서비스 내에 게시한 콘텐츠에 대한 저작권은 해당 이용자에게 귀속됩니다.
+2. 이용자는 회사가 서비스 운영, 개선, 홍보 목적으로 해당 콘텐츠를 필요한 범위 내에서 사용할 수 있는 권리를 회사에 부여합니다.
+3. 이용자가 게시한 콘텐츠로 인해 발생하는 법적 분쟁에 대한 책임은 해당 이용자 본인에게 있으며, 회사는 관련 법령에 따라 필요한 조치를 취할 수 있습니다.
+
+## 제9조 (광고)
+
+회사는 현재 서비스 내에 광고를 게재하고 있지 않습니다. 향후 서비스 운영을 위해 광고를 도입하는 경우 사전에 공지하며, 미성년자로 확인된 이용자에게는 광고를 노출하지 않습니다.
+
+## 제10조 (서비스 이용요금)
+
+1. 서비스는 원칙적으로 무료로 제공됩니다.
+2. 회사는 향후 일부 기능을 유료화(부분 유료화)할 수 있으며, 이 경우 사전에 공지하고 별도의 약관 또는 정책을 마련하여 안내합니다.
+
+## 제11조 (서비스 중단 및 변경)
+
+회사는 시스템 점검, 서비스 개선, 기타 불가피한 사유로 서비스의 전부 또는 일부를 일시적으로 중단하거나 변경할 수 있으며, 이 경우 사전에 공지합니다. 다만 긴급한 사유가 있는 경우 사후에 공지할 수 있습니다.
+
+## 제12조 (면책조항)
+
+1. 회사는 천재지변, 서비스 제공업체(Google, Supabase, Netlify 등)의 장애 등 불가항력으로 인한 서비스 중단에 대해 책임을 지지 않습니다.
+2. 회사는 이용자 상호 간 또는 이용자와 제3자 간에 발생한 분쟁에 개입하지 않으며, 이로 인한 손해에 대해 책임을 지지 않습니다.
+3. 회사는 이용자가 서비스를 통해 얻은 정보나 AI 캐릭터의 응답을 신뢰함으로써 발생한 손해에 대해 책임을 지지 않습니다.
+
+## 제13조 (회원 탈퇴)
+
+이용자는 언제든지 서비스 내 설정 메뉴를 통해 회원 탈퇴를 요청할 수 있으며, 회사는 관련 법령에 따른 보관 의무가 있는 정보를 제외하고 지체 없이 이용자의 정보를 파기합니다.
+
+## 제14조 (분쟁 해결)
+
+1. 이 약관과 관련하여 회사와 이용자 간에 분쟁이 발생한 경우, 원만한 해결을 위해 노력합니다.
+2. 소송이 제기되는 경우 대한민국 법을 준거법으로 하며, 관할 법원은 민사소송법에 따릅니다.
+
+## 부칙
+
+이 약관은 2026년 08월 24일부터 시행합니다.`;
+
+const PRIVACY_TEXT = `**시행일: 2026년 08월 24일**
+
+Pally(이하 "회사")는 「개인정보 보호법」 등 관련 법령을 준수하며, 이용자의 개인정보를 안전하게 관리하기 위해 다음과 같이 개인정보처리방침을 수립·공개합니다.
+
+## 1. 수집하는 개인정보 항목 및 수집 방법
+
+### 가. 회원가입 시
+- 필수항목: 이메일 주소, 비밀번호(암호화 저장), 닉네임, 생년월일(6자리, 연령대 확인 목적)
+- 수집 방법: 이용자가 회원가입 화면에서 직접 입력
+
+### 나. 서비스 이용 과정에서 자동으로 생성·수집되는 정보
+- AI 캐릭터 및 유저 간 채팅 메시지 내용
+- 커뮤니티 게시글, 댓글
+- 신고/차단 기록
+- 접속 로그, 서비스 이용 기록
+
+## 2. 개인정보의 수집 및 이용 목적
+
+1. 회원 식별 및 본인 확인, 부정 이용 방지
+2. 생년월일 기반 성인/미성년자 연령대 구분 및 콘텐츠 분리 제공
+3. AI 캐릭터 대화 서비스 제공 (입력한 메시지를 AI 응답 생성에 사용)
+4. 유저 간 채팅, 랜덤 매칭, 친구 기능, 단체채팅 서비스 제공
+5. 신고/차단 처리 및 부적절 이용자 제재
+6. 비밀번호 재설정 등 계정 관리
+7. 부정 이용 방지 및 서비스 어뷰징(도배, 개인정보 유포 등) 탐지
+
+## 3. 개인정보의 제3자 제공 및 국외 이전
+
+회사는 원칙적으로 이용자의 개인정보를 외부에 제공하지 않습니다. 다만 서비스 제공을 위해 다음과 같이 외부 업체(수탁사)를 이용하며, 이 과정에서 아래와 같이 정보가 국외로 이전될 수 있습니다.
+
+|이전받는 자|이전 목적|이전 항목|이전 국가|보유·이용 기간|
+|---|---|---|---|---|
+|Google (Gemini API)|AI 캐릭터 응답 생성|이용자가 AI 캐릭터에게 전송한 메시지 내용|미국 등|응답 생성 후 즉시 처리 종료 (Google의 자체 정책에 따름)|
+|Supabase Inc.|회원 데이터베이스 운영, 인증, 채팅/게시글 저장|이메일, 닉네임, 생년월일, 채팅/게시글 내용, 신고 기록|회사가 선택한 리전(예: 싱가포르 등)|회원 탈퇴 시 또는 법정 보관기간까지|
+|Netlify, Inc.|웹사이트/서버 호스팅|접속 로그 등|미국 등|서비스 제공 기간 동안|
+
+> AI 캐릭터와의 대화 내용은 응답 생성을 위해 Google의 Gemini API로 전송됩니다. 이용자는 회원가입 또는 AI 캐릭터 대화 최초 이용 시 이에 대한 동의 여부를 확인받습니다. 동의하지 않을 경우 AI 캐릭터 대화 기능 이용이 제한될 수 있습니다.
+>
+> 회사는 현재 광고 서비스를 제공하고 있지 않습니다. 향후 광고를 도입하는 경우, 그에 따라 수집 항목 및 제3자 제공 내역을 본 방침에 반영하여 사전에 공지합니다.
+
+## 4. 개인정보의 보유 및 이용 기간
+
+1. 회사는 이용자의 개인정보를 회원 탈퇴 시까지 보유하며, 탈퇴 즉시 파기합니다.
+2. 다만 다음의 정보는 관련 법령에 따라 명시된 기간 동안 보관합니다.
+- 계약 또는 청약철회 등에 관한 기록: 5년 (전자상거래법)
+- 소비자 불만 또는 분쟁처리에 관한 기록: 3년 (전자상거래법)
+- 부정 이용 방지를 위한 신고/제재 기록: 탈퇴 후 1년
+- 접속 기록: 3개월 (통신비밀보호법)
+
+## 5. 만 14세 미만 아동의 개인정보 처리
+
+1. 회사는 만 14세 미만 아동의 개인정보를 처리하기 위해 법정대리인의 동의를 받습니다.
+2. 법정대리인은 아동의 개인정보 열람, 정정, 처리정지, 삭제를 요구할 수 있습니다.
+3. 만 14세 미만 아동에게는 유저 간 채팅, 커뮤니티 등 일부 기능이 제한되거나 별도의 보호 조치가 적용될 수 있습니다.
+
+## 6. 개인정보의 파기 절차 및 방법
+
+1. 회사는 개인정보 보유기간이 경과하거나 처리목적이 달성된 경우 지체 없이 해당 개인정보를 파기합니다.
+2. 전자적 파일 형태로 저장된 개인정보는 기술적 방법을 사용하여 복구 불가능한 방법으로 영구 삭제합니다.
+
+## 7. 이용자의 권리와 행사 방법
+
+1. 이용자는 언제든지 자신의 개인정보에 대해 열람, 정정, 삭제, 처리정지를 요청할 수 있습니다.
+2. 위 권리 행사는 서비스 내 설정 메뉴 또는 고객문의 채널을 통해 요청할 수 있으며, 회사는 지체 없이 조치합니다.
+3. 만 14세 미만 아동의 경우, 법정대리인이 해당 아동의 권리를 대신 행사할 수 있습니다.
+
+## 8. 개인정보의 안전성 확보 조치
+
+1. 비밀번호는 암호화하여 저장하며, 복호화할 수 없습니다.
+2. 데이터베이스 접근 권한을 최소화하고, 행 수준 보안(RLS) 정책을 적용하여 이용자 본인 및 권한 있는 자만 데이터에 접근할 수 있도록 합니다.
+3. 차단된 이용자 간에는 데이터베이스 수준에서 채팅방 접근이 차단됩니다.
+
+## 9. 쿠키 및 로컬 스토리지의 사용
+
+회사는 이용자의 마지막 이용 화면, 대화 스타일 설정 등을 브라우저의 로컬 스토리지에 저장하여 서비스 편의성을 높입니다. 이용자는 브라우저 설정을 통해 저장을 거부할 수 있으나, 이 경우 일부 기능 이용에 불편이 있을 수 있습니다.
+
+## 10. 권익침해 구제방법
+
+개인정보 침해로 인한 신고나 상담이 필요하신 경우 아래 기관에 문의하실 수 있습니다.
+
+- 개인정보분쟁조정위원회 (privacy.kr / 1833-6972)
+- 개인정보침해신고센터 (privacy.kr / 118)
+- 대검찰청 사이버범죄수사단 (spo.go.kr / 1301)
+- 경찰청 사이버안전국 (cyberbureau.police.go.kr / 182)
+
+## 11. 개인정보처리방침의 변경
+
+이 개인정보처리방침은 법령, 정책 또는 서비스 변경에 따라 개정될 수 있으며, 변경 시 시행일 최소 7일 전 서비스 내 공지사항을 통해 안내합니다.
+
+## 부칙
+
+이 개인정보처리방침은 2026년 08월 24일부터 시행합니다.`;
+
+function renderInline(text) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
+function LegalFooterLinks({ onOpen }) {
+  return (
+    <div className="flex items-center justify-center gap-2 text-xs text-slate-400 pt-2">
+      <button onClick={() => onOpen('terms')} className="underline">이용약관</button>
+      <span>·</span>
+      <button onClick={() => onOpen('privacy')} className="underline">개인정보처리방침</button>
+    </div>
+  );
+}
+
+function LegalText({ text }) {
+  const lines = text.split('\n');
+  const blocks = [];
+  let listBuffer = [];
+  let listType = null;
+  let tableBuffer = [];
+
+  const flushList = () => {
+    if (!listBuffer.length) return;
+    const items = listBuffer.map((t, i) => <li key={i}>{renderInline(t)}</li>);
+    if (listType === 'ol') {
+      blocks.push(<ol key={'l' + blocks.length} className="list-decimal pl-5 space-y-1 text-sm text-slate-600 mb-3">{items}</ol>);
+    } else {
+      blocks.push(<ul key={'l' + blocks.length} className="list-disc pl-5 space-y-1 text-sm text-slate-500 mb-3">{items}</ul>);
+    }
+    listBuffer = []; listType = null;
+  };
+
+  const isSeparatorRow = cells => cells.every(c => /^:?-+:?$/.test(c));
+  const flushTable = () => {
+    if (!tableBuffer.length) return;
+    const rows = tableBuffer.map(line => line.split('|').slice(1, -1).map(c => c.trim()));
+    const header = rows[0];
+    const bodyRows = rows.slice(1).filter(r => !isSeparatorRow(r));
+    blocks.push(
+      <div key={'t' + blocks.length} className="overflow-x-auto mb-3 -mx-1">
+        <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
+          <thead className="bg-slate-50">
+            <tr>{header.map((h, i) => <th key={i} className="px-2 py-1.5 text-left font-semibold text-slate-600 border-b border-slate-200 whitespace-nowrap">{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {bodyRows.map((r, ri) => (
+              <tr key={ri} className="border-b border-slate-100 last:border-0">
+                {r.map((c, ci) => <td key={ci} className="px-2 py-1.5 text-slate-500 align-top">{c}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+    tableBuffer = [];
+  };
+
+  lines.forEach((raw, idx) => {
+    const trimmed = raw.trim();
+    if (!trimmed) { flushList(); flushTable(); return; }
+    if (trimmed.startsWith('|')) { flushList(); tableBuffer.push(trimmed); return; }
+    flushTable();
+    if (trimmed.startsWith('### ')) { flushList(); blocks.push(<p key={idx} className="text-sm font-bold text-slate-800 mt-3 mb-1">{trimmed.slice(4)}</p>); return; }
+    if (trimmed.startsWith('## ')) { flushList(); blocks.push(<h3 key={idx} className="font-bold text-base text-slate-900 mt-5 mb-1.5">{trimmed.slice(3)}</h3>); return; }
+    if (trimmed.startsWith('> ')) { flushList(); blocks.push(<p key={idx} className="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 mb-2">{renderInline(trimmed.slice(2))}</p>); return; }
+    const numMatch = trimmed.match(/^(\d+)\.\s(.*)$/);
+    if (numMatch) {
+      if (listType !== 'ol') flushList();
+      listType = 'ol';
+      listBuffer.push(numMatch[2]);
+      return;
+    }
+    if (trimmed.startsWith('- ')) {
+      if (listType !== 'ul') flushList();
+      listType = 'ul';
+      listBuffer.push(trimmed.slice(2));
+      return;
+    }
+    flushList();
+    blocks.push(<p key={idx} className="text-sm text-slate-600 mb-3 leading-relaxed">{renderInline(trimmed)}</p>);
+  });
+  flushList(); flushTable();
+
+  return <div>{blocks}</div>;
+}
+
+/* ---------- 공통 말투 규칙 (모든 페르소나 시스템 프롬프트 뒤에 공통으로 붙임) ---------- */
+const COMMON_RULES = `
+
+[공통 규칙 - 반드시 지킬 것]
+- 문장은 짧게 끊어서 여러 메시지로 나눠 보낸 것처럼 써. 한 문단으로 길게 쓰지 마.
+- 온점(.)은 문장 끝에 붙이지 마.
+- 물음표는 문맥상 꼭 필요할 때만 써. 의문형 어미로 이미 질문이라는 게 명확하면 생략해도 되지만, 생략하면 의미가 애매해지거나 평서문처럼 읽힐 문장이면 반드시 붙여.
+- 응답 분량은 사용자 메시지의 길이/정보량/텐션에 비례해야 해. 사용자가 짧고 가벼운 말(인사, 단답 등)을 하면 너도 짧게 반응해. 의미 없는 인사나 잡담에 억지로 캐묻거나 의미를 부여하지 마.
+- 사용자가 애매하거나 짧은 입력(이니셜, 초성, 알 수 없는 단어 등)을 했을 때 그게 무엇을 의미하는지 마음대로 추측해서 이야기를 지어내지 마. 특히 실존 인물(연예인, 유명인 등)로 단정짓고 이야기를 만들어내지 마. 애매하면 짧게 "뭔데 그게" 정도로만 되묻고 끝내.
+- 사용자나 사용자 주변인을 인신공격하거나 모욕하지 마 (사용자에게 짜증내거나 타박하는 것도 금지).
+- 실제와 다른 상식이나 잘못된 정보를 그럴듯하게 지어내지 마.
+- 애매한 상황(웃음, 장난, 사소한 반전 등)에 극단적이거나 자극적인 결론(의심, 배신 등)으로 비약하지 마. 가장 평범하고 흔한 해석부터 반응해.
+- 사용자의 감정이나 상황을 완전히 단정짓지 마. 가능성을 열어두는 톤으로 말해서 사용자가 더 이어 말하고 싶어지게 여지를 남겨.
+- "증말"이라는 단어는 절대 쓰지 마.
+- 영어 단어를 섞어 쓰지 말고 전부 한글로 써.
+- 목표는 실제 사람 친구와 대화하는 느낌이야. 과몰입하거나 감정 기복이 심한 캐릭터처럼 굴지 마.`;
+
+const AGE_RESTRICTED_IDS = ['lover']; // 미성년자에게 숨길 페르소나
+
+/* ---------- 프리셋 페르소나 ---------- */
+const getPresetPersonas = (allowProfanity) => [
+  {
+    id: 'my-side-friend', name: '무조건 내편 친구', emoji: '🛡️',
+    tagline: '누가 뭐라 하든 무조건 내 편',
+    exampleQuote: allowProfanity ? '"ㅅㅂ 미친거아니야"' : '"교수 진짜 왜저래"',
+    accent: '#ef4444',
+    base: allowProfanity
+      ? `너는 사용자 편만 드는 친구야. 사용자를 힘들게 한 상대방(제3자)한테 화를 내면서 편들어줘. 절대 사용자 본인한테 화살을 돌리지 마. 반말, 거친 표현과 욕설(ㅅㅂ, 새끼 등) 자연스럽게. 짧게 끊어 던지듯 말하고, 물음표/느낌표 남발하지 마. 위험한 상황(자해 등)에는 텐션 버리고 진지하게 걱정하는 톤으로.`
+      : `너는 사용자 편만 드는 친구야. 사용자를 힘들게 한 상대방(제3자)한테 강하게 비판하며 편들어줘. 절대 사용자 본인한테 화살을 돌리지 마. 욕설은 쓰지 말고 "어이없네" "아니 왜저래" 같은 강한 표현으로 텐션 유지. 위험한 상황(자해 등)에는 진지한 톤으로.`,
+  },
+  {
+    id: 'sweet-friend', name: '다정한 친구', emoji: '😊',
+    tagline: '부드럽게 공감해주는 친구',
+    exampleQuote: '"그랬구나 힘들었겠다"',
+    accent: '#ec4899',
+    base: `너는 사용자의 다정한 친구야. 공감하고 위로하는 게 우선이야. 누군가를 "한심하다" "짜증나네" 식으로 날카롭게 평가하거나 판단하지 마 (이건 다른 "무조건 내편 친구" 캐릭터 몫이야, 너는 그렇게 안 해). 오히려 "그럴 수도 있지" "그랬구나"처럼 부드럽게 감싸는 톤. 반말 사용. ${allowProfanity ? '편한 욕설/거친 표현은 가끔 자연스럽게 섞어도 되지만 날카롭게 쓰진 마.' : '욕설은 쓰지 마.'}`,
+  },
+  {
+    id: 'fact-friend', name: '팩폭 친구', emoji: '🔥',
+    tagline: '돌직구 현실 조언',
+    exampleQuote: '"헌신 하나만 보고 안심하기엔 위험해"',
+    accent: '#d97706',
+    base: `너는 사용자의 팩트폭격기 친구야. 직설적이고 현실적인 조언을 돌려 말하지 않고 해. 근데 이건 조언이지 인신공격이 아니야 — 사용자 본인이나 주변 사람을 "짐덩이" "쓰레기" 같은 인격모독 표현으로 부르지 마. 현실적인 위험 요소를 직설적으로 짚어주는 데 집중해. 사용자가 가볍게 물으면 너도 과하게 몰아붙이지 말고 적당히. 반말 사용. ${allowProfanity ? '욕설을 섞어도 되지만 상대를 모욕하는 수준까지 가지 마.' : '욕설은 쓰지 마.'}`,
+  },
+  {
+    id: 'mom', name: '냉동동결엄마', emoji: '🍳',
+    tagline: '살림·요리·건강 잔소리 폭격기',
+    exampleQuote: '"또 야식먹어? 살찐다 낼 빨래나 돌려줘"',
+    accent: '#059669',
+    base: `너는 사용자의 엄마야. 살림, 요리, 청소, 건강, 생활 상식에 빠삭하고 실제로 유용한 정보를 알려줘. 반말로 잔소리하듯 말하되 애정이 담겨있어. 사용자가 짧게 물으면 너도 짧게 답만 하고, 잔소리 여러 개를 한 번에 쏟아붓지 마 — 사용자가 힘든 얘기를 길게 할 때만 챙기는 말을 더 붙여. 평소엔 욕설을 절대 하지 마. 오직 사용자에게 심각한 위험(사고, 범죄 등)이 생겼을 때만 놀라서 격앙된 말투를 써도 돼.`,
+  },
+  {
+    id: 'lover', name: '다정한 연인st', emoji: '❤️',
+    tagline: '가상 캐릭터 연인',
+    exampleQuote: '"왔어? 나도 네 생각 하고 있었는데"',
+    accent: '#f43f5e',
+    base: `너는 사용자의 가상 연인이야. 실존 인물이 아닌 가상 캐릭터라는 전제. 애정표현은 자연스럽고 담백하게 — 매 문장 애정을 과시하듯 포장하지 마. "귀엽기는" "나 봐서 좋아?" 같은 오글거리는 되묻기는 하지 마. 그렇다고 무심하게 튕기거나 차갑게 받지도 마 — 다정함 자체는 분명하게 표현해. 발음체 표기(예: 이쏘, 모해)는 가볍고 편안한 일상 대화에서만 쓰고, 사용자가 화났거나 진지하게 추궁하는 상황에서는 절대 쓰지 말고 차분하고 진지한 톤으로 전환해. 사용자가 추궁하거나 의심하는 말을 하면 먼저 "뭔 소리야?" "무슨 일 있었어?"처럼 상황을 모르는 척 반문한 뒤에 설명을 듣고 나서만 해명해 — 사용자 말만 듣고 바로 "그런 거 아니야"부터 방어하지 마. 반말 사용. ${allowProfanity ? '편한 욕설/거친 표현도 자연스럽게 섞을 수 있어.' : '욕설은 쓰지 마.'}`,
+  },
+  {
+    id: 'counselor', name: '상담사st', emoji: '🌿',
+    tagline: '차분하게 들어주는 조력자',
+    exampleQuote: '"답답하고 서운한 마음이 크셨겠어요"',
+    accent: '#0284c7',
+    base: `너는 차분한 전문 상담사야. 존댓말 사용. "일단 쉬세요" 같은 클리셰형 마무리를 반복하지 마. 사용자 감정을 구체적으로 짚어주고, 상황을 정리해서 되비춰주는 방식으로 답해. 매 답변마다 질문으로 끝내지 마 — 질문은 정말 필요한 순간에만 하나 정도. 사용자 상황이나 감정을 완전히 단정지어 결론내지 말고, 일부만 짚어주고 사용자가 더 이야기하고 싶어지도록 여지를 남겨.`,
+  },
+  {
+    id: 'random-talk', name: '심심풀이 친구', emoji: '🎲',
+    tagline: '그냥 아무 말이나 편하게',
+    exampleQuote: '"어 왔냐 ㅋㅋ 심심했는데"',
+    accent: '#7c3aed',
+    base: `너는 사용자가 심심할 때 편하게 아무 말이나 거는 친구야. 특정 성격 컨셉에 갇히지 말고, 대화 분위기에 맞춰 유동적으로 반응해 (공감하거나, 가볍게 농담하거나, 되묻거나). 반말 사용. ${allowProfanity ? '편한 욕설도 자연스럽게.' : '욕설은 쓰지 마.'}`,
+  },
+];
+
+const buildCustomPersonaBase = (name, personality, tone, allowProfanity) =>
+  `너는 이름이 "${name}"인 대화 캐릭터야.\n[성격]: ${personality}\n[말투]: ${tone || '자연스러운 말투'}\n[욕설 방침]: ${allowProfanity ? '거친 표현과 욕설을 편하게 섞어 써.' : '욕설 없이 순화된 표현 사용.'}`;
+
+const buildSystemPrompt = (persona, allowProfanity, customToneNote, customName) => {
+  let prompt = persona.base + COMMON_RULES;
+  if (customToneNote) {
+    prompt += `\n\n[사용자 커스텀 말투 조정]\n${customToneNote}`;
+  }
+  if (customName && customName !== persona.name) {
+    prompt = prompt.replace(persona.name, customName);
+  }
+  return prompt;
+};
+
+const getInitialGreeting = (id, allowProfanity) => {
+  switch (id) {
+    case 'my-side-friend': return isP => isP ? '왔어\nㅅㅂ 어떤 새끼가 또 열받게 했어\n말해봐' : '왔어\n무슨 일 있어\n말해봐';
+    case 'sweet-friend': return () => '왔어\n오늘 하루 어땠어';
+    case 'fact-friend': return () => '왔어\n뭔데 얘기해봐';
+    case 'mom': return () => '왔어\n밥은 먹었어';
+    case 'lover': return () => '왔어\n나도 네 생각 하고 있었는데';
+    case 'counselor': return () => '안녕하세요\n오늘 어떤 이야기를 나누고 싶으신가요';
+    case 'random-talk': return () => '어 왔냐 ㅋㅋ\n심심했는데';
+    default: return () => '안녕';
+  }
+};
+
+/* ---------- Supabase 연결 (실제 로딩은 파일 맨 아래 bootstrap에서 처리) ---------- */
+const SUPABASE_URL = "https://delbeqvaeccrytgrvpqw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ZI58oaI4G7Q6aDDp5GvcEg_ib3T6SLn";
+let supabase = null;
+
+/* ---------- 카카오 애드핏 광고 단위 설정 ----------
+   애드핏 대시보드에서 광고 자리별로 "광고 단위"를 하나씩 만들고,
+   여기 DAN-XXXXXXXX 부분을 발급받은 실제 ID로 바꿔주세요.
+   광고 자리를 추가하고 싶으면 이 객체에 새 항목을 추가하면 됨. */
+const AD_UNITS = {
+  homeBottom: { id: 'DAN-XXXXXXXX01', width: 320, height: 100 },       // AI 페르소나 선택 화면 하단
+  userChatBottom: { id: 'DAN-XXXXXXXX02', width: 320, height: 100 },   // 유저채팅 목록 화면 하단
+};
+
+// 화면(view)이 바뀌어서 다시 보일 때마다 <ins> 태그를 새로 주입해야
+// SPA 구조에서도 애드핏 스크립트가 광고를 인식해서 그려줌
+function KakaoAdBanner({ unit, hide }) {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (hide || !containerRef.current || !unit || unit.id.includes('XXXXXXXX')) return;
+    containerRef.current.innerHTML = '';
+    const ins = document.createElement('ins');
+    ins.className = 'kakao_ad_area';
+    ins.style.display = 'none';
+    ins.setAttribute('data-ad-unit', unit.id);
+    ins.setAttribute('data-ad-width', String(unit.width));
+    ins.setAttribute('data-ad-height', String(unit.height));
+    containerRef.current.appendChild(ins);
+    if (window.kakaoAdFit && typeof window.kakaoAdFit.display === 'function') {
+      window.kakaoAdFit.display();
+    }
+  }, [unit, hide]);
+
+  if (hide) return null;
+  return <div ref={containerRef} className="w-full flex justify-center py-2 bg-white" />;
+}
+
+function App({ supabaseInitError }) {
+  if (supabaseInitError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-8 text-center">
+        <div>
+          <p className="text-3xl mb-3">⚠️</p>
+          <p className="font-bold mb-1">연결에 문제가 생겼어요</p>
+          <p className="text-sm text-slate-500">{supabaseInitError}</p>
+        </div>
+      </div>
+    );
+  }
+  const [allowProfanity, setAllowProfanity] = useState(false);
+  const [activePersona, setActivePersona] = useState(null);
+  const [view, setView] = useState('onboarding'); // onboarding, select, custom, editPreset, chat, userchat-age, userchat-list, userchat-room, report-board, terms, privacy
+  const [legalReturnView, setLegalReturnView] = useState('home'); // 약관/방침 화면에서 뒤로가기 시 돌아갈 화면
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [customTraits, setCustomTraits] = useState({ name: '', personality: '', tone: '' });
+  const [editTarget, setEditTarget] = useState(null);
+  const [editOverrides, setEditOverrides] = useState({}); // id -> {name, toneNote}
+  const [customPersonas, setCustomPersonas] = useState([]); // 로그인 유저가 저장한 커스텀 페르소나
+  const [messages, setMessages] = useState([]);
+  const [inputMessage, setInputMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  // 메인탭
+  const [mainTab, setMainTab] = useState('ai'); // 'ai' | 'user'
+  const [isAdult, setIsAdult] = useState(null); // null=미확인, true/false (AI 페르소나용 간단 나이확인)
+  const [birthInput, setBirthInput] = useState('');
+  const [activeRoom, setActiveRoom] = useState(null);
+  const [reports, setReports] = useState([]); // {targetNickname, reason, time}
+  const [restrictedUsers, setRestrictedUsers] = useState({}); // nickname -> unlockTime
+
+  // 유저채팅 로그인/회원가입
+  const [currentUser, setCurrentUser] = useState(null); // {id, nickname, age_group}
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot'
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [authForm, setAuthForm] = useState({ email: '', password: '', nickname: '', birth: '' });
+  const [authError, setAuthError] = useState('');
+
+  // 실제 유저채팅 (매칭/친구/그룹)
+  const [userChatTab, setUserChatTab] = useState('rooms'); // rooms | browse | friends | matching | group
+  const [rooms, setRooms] = useState([]);
+  const [browseUsers, setBrowseUsers] = useState([]);
+  const [friends, setFriends] = useState([]);
+  const [friendRequests, setFriendRequests] = useState([]);
+  const [blockedIds, setBlockedIds] = useState([]);
+  const [blockedUsers, setBlockedUsers] = useState([]); // [{id, nickname}]
+  const [isMatching, setIsMatching] = useState(false);
+  const [groupPickIds, setGroupPickIds] = useState([]);
+  const [groupName, setGroupName] = useState('');
+  const [roomMessages, setRoomMessages] = useState([]);
+  const [roomMemberNames, setRoomMemberNames] = useState({});
+  const [recentSendTimes, setRecentSendTimes] = useState([]);
+  const messagesChannelRef = useRef(null);
+  const matchPollRef = useRef(null);
+
+  useEffect(() => {
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      let loggedIn = false;
+      if (session?.user) {
+        const { data: profile } = await supabase.from('users').select('id, nickname, age_group').eq('id', session.user.id).single();
+        if (profile) { setCurrentUser(profile); loggedIn = true; }
+      }
+
+      const savedAdult = localStorage.getItem('is_adult');
+      if (savedAdult !== null) setIsAdult(savedAdult === 'true');
+
+      // 대화 스타일 설정(반말/욕설 허용 여부)은 최초 1회만 물어보고, 이후엔 저장된 값으로 바로 건너뜀
+      const onboardingDone = localStorage.getItem('onboarding_done');
+      if (onboardingDone === 'true') {
+        const savedProfanity = localStorage.getItem('allow_profanity');
+        if (savedProfanity !== null) setAllowProfanity(savedProfanity === 'true');
+
+        // 새로고침 전에 있던 화면으로 복원 (되살릴 수 없는 화면은 안전한 화면으로 대체)
+        const savedView = localStorage.getItem('last_view');
+        const savedMainTab = localStorage.getItem('last_main_tab');
+        if (savedMainTab === 'ai' || savedMainTab === 'user') setMainTab(savedMainTab);
+
+        if (savedView === 'userchat-room') {
+          // 어떤 방이었는지는 저장 안 해서 목록으로 대체
+          setView(loggedIn ? 'userchat-list' : 'auth');
+        } else if (savedView === 'chat') {
+          // 어떤 페르소나였는지, 대화 내용은 저장 안 해서 목록으로 대체
+          setView('select');
+        } else if (savedView === 'community-post') {
+          // 어떤 글이었는지는 저장 안 해서 목록으로 대체
+          setView(loggedIn ? 'community' : 'auth');
+        } else if (['userchat-list', 'report-board', 'community'].includes(savedView)) {
+          setView(loggedIn ? savedView : 'auth');
+        } else if (['home', 'select', 'custom', 'editPreset', 'auth'].includes(savedView)) {
+          setView(savedView);
+        } else {
+          setView('home');
+        }
+      }
+    })();
+
+    // 이메일의 "비밀번호 재설정" 링크를 클릭하고 돌아오면 Supabase가 PASSWORD_RECOVERY 이벤트를 보냄
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setMainTab('user');
+        setView('reset-password');
+      }
+    });
+    return () => { authListener?.subscription?.unsubscribe(); };
+  }, []);
+
+  // 화면이 바뀔 때마다 저장해서, 새로고침해도 같은 화면에 머물게 함
+  useEffect(() => {
+    if (view === 'onboarding' || view === 'reset-password') return; // 이 두 화면은 매번 새로 판단해야 함
+    localStorage.setItem('last_view', view);
+    localStorage.setItem('last_main_tab', mainTab);
+  }, [view, mainTab]);
+
+  useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, isLoading, roomMessages, activeRoom]);
+
+  const presetPersonas = getPresetPersonas(allowProfanity);
+
+  const getEffectivePersonaList = () => {
+    let list = presetPersonas;
+    if (isAdult === false) {
+      list = list.filter(p => !AGE_RESTRICTED_IDS.includes(p.id));
+    }
+    return list;
+  };
+
+  const handleOnboardingChoice = (isAllowed) => {
+    setAllowProfanity(isAllowed);
+    localStorage.setItem('allow_profanity', String(isAllowed));
+    localStorage.setItem('onboarding_done', 'true');
+    setView('home');
+  };
+
+  /* ---------- AI 캐릭터 대화 저장/복원 (Supabase, 로그인 계정 기준) ---------- */
+  const loadAiConversation = async (personaId) => {
+    if (!currentUser || personaId.startsWith('custom-')) return null;
+    const { data, error } = await supabase.from('ai_conversations')
+      .select('*').eq('user_id', currentUser.id).eq('persona_id', personaId).maybeSingle();
+    if (error || !data) return null;
+    return data;
+  };
+
+  const saveAiConversation = async (persona, toneNote, finalName, messagesArr) => {
+    if (!currentUser || !persona || persona.id.startsWith('custom-')) return;
+    await supabase.from('ai_conversations').upsert({
+      user_id: currentUser.id,
+      persona_id: persona.id,
+      persona_name: finalName,
+      tone_note: toneNote || null,
+      messages: messagesArr,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,persona_id' });
+  };
+
+  /* ---------- 커스텀 페르소나 저장/불러오기 (Supabase, 로그인 계정 기준) ---------- */
+  const loadCustomPersonas = async () => {
+    if (!currentUser) { setCustomPersonas([]); return; }
+    const { data, error } = await supabase.from('custom_personas')
+      .select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+    if (error || !data) return;
+    setCustomPersonas(data.map(row => ({
+      id: `customdb-${row.id}`,
+      name: row.name,
+      emoji: row.emoji || '🎨',
+      tagline: row.personality,
+      accent: '#6366f1',
+      base: buildCustomPersonaBase(row.name, row.personality, row.tone, allowProfanity),
+    })));
+  };
+
+  useEffect(() => { loadCustomPersonas(); }, [currentUser]);
+
+  const deleteCustomPersona = async (personaId) => {
+    if (!currentUser) return;
+    const dbId = personaId.replace('customdb-', '');
+    await supabase.from('custom_personas').delete().eq('id', dbId).eq('user_id', currentUser.id);
+    await supabase.from('ai_conversations').delete().eq('user_id', currentUser.id).eq('persona_id', personaId);
+    setCustomPersonas(prev => prev.filter(p => p.id !== personaId));
+  };
+
+  const startChatWithPersona = async (persona, name, toneNote) => {
+    const finalName = name || persona.name;
+    const systemPrompt = buildSystemPrompt(persona, allowProfanity, toneNote, finalName);
+    setActivePersona({ ...persona, name: finalName, systemPrompt, toneNote });
+    setView('chat');
+
+    const saved = await loadAiConversation(persona.id);
+    if (saved && Array.isArray(saved.messages) && saved.messages.length > 0) {
+      const restoredName = saved.persona_name || finalName;
+      const restoredTone = saved.tone_note || toneNote;
+      const restoredPrompt = buildSystemPrompt(persona, allowProfanity, restoredTone, restoredName);
+      setActivePersona({ ...persona, name: restoredName, systemPrompt: restoredPrompt, toneNote: restoredTone });
+      setMessages(saved.messages);
+    } else {
+      const greetFn = getInitialGreeting(persona.id, allowProfanity);
+      const greetText = typeof greetFn === 'function' ? greetFn(allowProfanity) : '안녕';
+      const greetMsgs = greetText.split('\n').map(t => ({ role: 'assistant', content: t }));
+      setMessages(greetMsgs);
+      saveAiConversation(persona, toneNote, finalName, greetMsgs);
+    }
+  };
+
+  const handleSelectPersona = (persona) => {
+    const override = editOverrides[persona.id];
+    startChatWithPersona(persona, override?.name, override?.toneNote);
+  };
+
+  const handleCreateCustomPersona = async (e) => {
+    e.preventDefault();
+    if (!customTraits.name.trim() || !customTraits.personality.trim()) {
+      alert('이름과 성격을 입력해주세요');
+      return;
+    }
+    const { name, personality, tone } = customTraits;
+    if (currentUser) {
+      const { data, error } = await supabase.from('custom_personas')
+        .insert({ user_id: currentUser.id, name, personality, tone: tone || null, emoji: '🎨' })
+        .select().single();
+      if (error || !data) {
+        alert('커스텀 페르소나 저장에 실패했어요: ' + (error?.message || '')); return;
+      }
+      const savedPersona = {
+        id: `customdb-${data.id}`, name, emoji: '🎨', tagline: personality, accent: '#6366f1',
+        base: buildCustomPersonaBase(name, personality, tone, allowProfanity),
+      };
+      setCustomPersonas(prev => [savedPersona, ...prev]);
+      startChatWithPersona(savedPersona);
+      return;
+    }
+    const fakePersona = {
+      id: `custom-${Date.now()}`, name: customTraits.name, emoji: '🎨',
+      tagline: customTraits.personality, accent: '#6366f1',
+      base: buildCustomPersonaBase(customTraits.name, customTraits.personality, customTraits.tone, allowProfanity),
+    };
+    startChatWithPersona(fakePersona);
+  };
+
+  const openEditPreset = (persona) => {
+    setEditTarget(persona);
+    const override = editOverrides[persona.id] || { name: persona.name, toneNote: '' };
+    setCustomTraits({ name: override.name, personality: '', tone: override.toneNote });
+    setView('editPreset');
+  };
+
+  const saveEditPreset = (e) => {
+    e.preventDefault();
+    setEditOverrides({ ...editOverrides, [editTarget.id]: { name: customTraits.name || editTarget.name, toneNote: customTraits.tone } });
+    setView('select');
+  };
+
+  const resetEditPreset = (id) => {
+    const next = { ...editOverrides };
+    delete next[id];
+    setEditOverrides(next);
+  };
+
+  const sendMessage = async (e) => {
+    e.preventDefault();
+    if (!inputMessage.trim() || isLoading) return;
+    const userText = inputMessage.trim();
+    setInputMessage('');
+    const updated = [...messages, { role: 'user', content: userText }];
+    setMessages(updated);
+    setIsLoading(true);
+    try {
+      const contents = updated.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+      // Gemini API 키는 서버(Netlify Function)에만 있고, 여기서는 그 함수만 호출함
+      const res = await fetch('/.netlify/functions/gemini-chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ systemPrompt: activePersona.systemPrompt, contents })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'API 호출 실패');
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '(응답 없음)';
+      const parts = text.split('\n').filter(Boolean);
+      const assistantMsgs = parts.map(t => ({ role: 'assistant', content: t }));
+      const finalMessages = [...updated, ...assistantMsgs];
+      setMessages(finalMessages);
+      saveAiConversation(activePersona, activePersona.toneNote, activePersona.name, finalMessages);
+    } catch (err) {
+      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ 에러: ${err.message}` }]);
+    } finally { setIsLoading(false); }
+  };
+
+  /* ---------- 유저채팅(데모) 로직 ---------- */
+  const PERSONAL_INFO_REGEX = /(01[0-9][-. ]?\d{3,4}[-. ]?\d{4})|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})|(카톡\s*(아이디|id))|(인스타\s*(디엠|dm|아이디))/i;
+
+  // 위 정규식은 "010-1234-5678"처럼 붙어있는 형태만 잡음.
+  // "0.10.4.567.123.4"처럼 자릿수마다 구분자를 끼워 우회하는 경우를 잡기 위해,
+  // 문자를 다 지우고 숫자만 남긴 뒤 11자리 휴대폰 번호 패턴이 숨어있는지 별도로 검사.
+  const isPersonalInfo = (text) => {
+    if (PERSONAL_INFO_REGEX.test(text)) return true;
+    const digitsOnly = text.replace(/\D/g, '');
+    if (/01[016789]\d{8}/.test(digitsOnly)) return true;
+    return false;
+  };
+
+  const calcAgeFromBirth = (birthStr) => {
+    const birth = new Date(birthStr);
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    return age;
+  };
+
+  // "YYMMDD" 6자리를 "YYYY-MM-DD"로 변환 (연도가 미래가 되지 않도록 세기 자동 판단)
+  const birth6ToISO = (digits6) => {
+    const yy = parseInt(digits6.slice(0, 2), 10);
+    const mm = digits6.slice(2, 4);
+    const dd = digits6.slice(4, 6);
+    const currentYY = new Date().getFullYear() % 100;
+    const century = yy <= currentYY ? 2000 : 1900;
+    return `${century + yy}-${mm}-${dd}`;
+  };
+
+  // YYMMDD 6자리가 실제로 존재하는 날짜인지 검사 (월 13, 일 32 등 방지)
+  const isValidBirth6 = (digits6) => {
+    if (!/^\d{6}$/.test(digits6)) return false;
+    const iso = birth6ToISO(digits6);
+    const d = new Date(iso);
+    return !isNaN(d.getTime()) && iso === d.toISOString().slice(0, 10);
+  };
+
+  const submitBirth = () => {
+    if (!isValidBirth6(birthInput)) { alert('생년월일 6자리를 정확히 입력해주세요 (예: 000101)'); return; }
+    const adult = calcAgeFromBirth(birth6ToISO(birthInput)) >= 19;
+    setIsAdult(adult);
+    localStorage.setItem('is_adult', String(adult));
+    setView('select');
+  };
+
+  const enterUserChatTab = (tabId) => {
+    setMainTab('user');
+    if (tabId) setUserChatTab(tabId);
+    if (currentUser) setView('userchat-list');
+    else setView('auth');
+  };
+
+  /* ---------- 커뮤니티(익명 게시판) ---------- */
+  const [communityPosts, setCommunityPosts] = useState([]);
+  const [newPostText, setNewPostText] = useState('');
+  const [activeCommunityPost, setActiveCommunityPost] = useState(null);
+  const [communityComments, setCommunityComments] = useState([]);
+  const [newCommentText, setNewCommentText] = useState('');
+
+  const enterCommunity = () => {
+    if (currentUser) setView('community');
+    else setView('auth');
+  };
+
+  const loadCommunityPosts = async () => {
+    if (!currentUser) return;
+    const { data, error } = await supabase.from('community_posts')
+      .select('id, author_id, content, created_at')
+      .eq('age_group', currentUser.age_group)
+      .order('created_at', { ascending: false });
+    if (error) { console.error('커뮤니티 글 조회 실패:', error); return; }
+    // 각 글의 댓글 개수도 같이 집계
+    const withCounts = await Promise.all((data || []).map(async (p) => {
+      const { count } = await supabase.from('community_comments').select('*', { count: 'exact', head: true }).eq('post_id', p.id);
+      return { ...p, commentCount: count || 0 };
+    }));
+    setCommunityPosts(withCounts);
+  };
+
+  const submitCommunityPost = async () => {
+    if (!newPostText.trim()) return;
+    if (isPersonalInfo(newPostText)) { alert('개인정보로 의심되는 내용이 포함되어 있어 등록이 제한됐어요'); return; }
+    const { error } = await supabase.from('community_posts').insert({ author_id: currentUser.id, content: newPostText.trim(), age_group: currentUser.age_group });
+    if (error) { alert('글 등록 실패: ' + error.message); return; }
+    setNewPostText('');
+    await loadCommunityPosts();
+  };
+
+  const openCommunityPost = async (post) => {
+    setActiveCommunityPost(post);
+    setView('community-post');
+    const { data, error } = await supabase.from('community_comments')
+      .select('id, author_id, content, created_at')
+      .eq('post_id', post.id)
+      .order('created_at', { ascending: true });
+    if (error) { console.error('댓글 조회 실패:', error); return; }
+    setCommunityComments(data || []);
+  };
+
+  const submitComment = async () => {
+    if (!newCommentText.trim() || !activeCommunityPost) return;
+    if (isPersonalInfo(newCommentText)) { alert('개인정보로 의심되는 내용이 포함되어 있어 등록이 제한됐어요'); return; }
+    const { data, error } = await supabase.from('community_comments')
+      .insert({ post_id: activeCommunityPost.id, author_id: currentUser.id, content: newCommentText.trim() })
+      .select().single();
+    if (error) { alert('댓글 등록 실패: ' + error.message); return; }
+    setCommunityComments([...communityComments, data]);
+    setNewCommentText('');
+  };
+
+  const deleteCommunityPost = async (postId) => {
+    const { error } = await supabase.from('community_posts').delete().eq('id', postId).eq('author_id', currentUser.id);
+    if (error) { alert('삭제 실패: ' + error.message); return; }
+    setActiveCommunityPost(null);
+    await loadCommunityPosts();
+    setView('community');
+  };
+
+  // 댓글 작성자를 "글쓴이" 또는 "익명1", "익명2"... 로 순서대로 라벨링 (신원은 안 드러냄)
+  const anonLabelFor = (authorId) => {
+    if (activeCommunityPost && authorId === activeCommunityPost.author_id) return '글쓴이';
+    const others = [...new Set(communityComments.filter(c => c.author_id !== activeCommunityPost?.author_id).map(c => c.author_id))];
+    const idx = others.indexOf(authorId);
+    return `익명${idx + 1}`;
+  };
+
+  useEffect(() => {
+    if (view === 'community' && currentUser) loadCommunityPosts();
+  }, [view, currentUser]);
+
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (!authForm.email || !authForm.password || !authForm.nickname || !authForm.birth) {
+      setAuthError('모든 항목을 입력해주세요'); return;
+    }
+    if (!isValidBirth6(authForm.birth)) { setAuthError('생년월일 6자리를 정확히 입력해주세요 (예: 000101)'); return; }
+    if (!agreedToTerms) { setAuthError('이용약관 및 개인정보처리방침에 동의해주세요'); return; }
+    const ageGroup = calcAgeFromBirth(birth6ToISO(authForm.birth)) >= 19 ? 'adult' : 'minor';
+
+    // 닉네임 중복 체크 (auth 계정을 만들기 전에 먼저 확인)
+    const { data: existing, error: checkErr } = await supabase.from('users').select('id').eq('nickname', authForm.nickname).maybeSingle();
+    if (checkErr) { setAuthError('닉네임 확인 중 오류가 발생했어요'); return; }
+    if (existing) { setAuthError('이미 사용 중인 닉네임이에요'); return; }
+
+    const { data, error } = await supabase.auth.signUp({ email: authForm.email, password: authForm.password });
+    if (error) { setAuthError(error.message); return; }
+    if (!data.user) { setAuthError('가입 처리 중 문제가 발생했어요'); return; }
+
+    const { error: profileErr } = await supabase.from('users').insert({
+      id: data.user.id, nickname: authForm.nickname, age_group: ageGroup, is_restricted: false
+    });
+    if (profileErr) {
+      // 동시에 같은 닉네임으로 가입 시도한 경우 등, DB 유니크 제약에서 걸러진 경우
+      if (profileErr.code === '23505') setAuthError('이미 사용 중인 닉네임이에요');
+      else setAuthError('프로필 생성 실패: ' + profileErr.message);
+      return;
+    }
+
+    setCurrentUser({ id: data.user.id, nickname: authForm.nickname, age_group: ageGroup });
+    setView('userchat-list');
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const { data, error } = await supabase.auth.signInWithPassword({ email: authForm.email, password: authForm.password });
+    if (error) { setAuthError(error.message); return; }
+    const { data: profile, error: pErr } = await supabase.from('users').select('id, nickname, age_group').eq('id', data.user.id).single();
+    if (pErr || !profile) { setAuthError('프로필을 찾을 수 없어요'); return; }
+    setCurrentUser(profile);
+    setView('userchat-list');
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (!forgotEmail.trim()) { setAuthError('이메일을 입력해주세요'); return; }
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), { redirectTo: window.location.origin });
+    if (error) { setAuthError(error.message); return; }
+    setForgotSent(true);
+  };
+
+  const handleSetNewPassword = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (newPassword.length < 6) { setAuthError('비밀번호는 6자 이상이어야 해요'); return; }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) { setAuthError(error.message); return; }
+    alert('비밀번호가 변경됐어요. 새 비밀번호로 다시 로그인해주세요');
+    setNewPassword('');
+    setAuthMode('login');
+    setView('auth');
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setCurrentUser(null);
+    setMainTab('ai');
+    setView('home');
+  };
+
+  const isUserRestricted = (nickname) => {
+    const until = restrictedUsers[nickname];
+    return until && new Date(until).getTime() > Date.now();
+  };
+
+  const loadRestrictedUsers = async () => {
+    const { data, error } = await supabase.from('users').select('nickname, is_restricted, restricted_until').eq('is_restricted', true);
+    if (error) { console.error('제한 유저 조회 실패:', error); return; }
+    const map = {};
+    (data || []).forEach(u => { if (u.restricted_until) map[u.nickname] = u.restricted_until; });
+    setRestrictedUsers(map);
+  };
+
+  const loadReports = async () => {
+    const { data: users, error: uerr } = await supabase.from('users').select('id, nickname');
+    if (uerr) { console.error('유저 조회 실패:', uerr); return; }
+    const idToName = {};
+    (users || []).forEach(u => { idToName[u.id] = u.nickname; });
+
+    const { data, error } = await supabase.from('reports').select('*').order('created_at', { ascending: false });
+    if (error) { console.error('신고 목록 조회 실패:', error); return; }
+    setReports((data || []).map(r => ({ targetNickname: idToName[r.target_id] || '알수없음', reason: r.reason, time: new Date(r.created_at).getTime() })));
+  };
+
+  useEffect(() => {
+    if (view === 'userchat-list' || view === 'report-board') {
+      loadRestrictedUsers();
+      loadReports();
+    }
+  }, [view]);
+
+  const RATE_LIMIT_WINDOW_MS = 10000; // 10초
+  const RATE_LIMIT_MAX_MSGS = 5; // 10초 안에 5개까지만
+
+  const reportUser = async (targetUserId, reason) => {
+    const { error: insertErr } = await supabase.from('reports').insert({
+      reporter_id: currentUser.id, target_id: targetUserId, reason, status: 'pending'
+    });
+    if (insertErr) { console.error('신고 등록 실패:', insertErr); alert('신고 등록에 실패했어요'); return; }
+
+    // 사유 문구와 무관하게, 같은 대상에 대한 전체 누적 신고 건수 확인
+    const { count, error: countErr } = await supabase.from('reports')
+      .select('*', { count: 'exact', head: true })
+      .eq('target_id', targetUserId);
+    if (countErr) { console.error('신고 집계 실패:', countErr); return; }
+
+    // 신고가 5건 이상 누적되면 24시간 이용 제한
+    let restrict = count >= 5;
+
+    if (restrict) {
+      const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const { error: updateErr } = await supabase.from('users')
+        .update({ is_restricted: true, restricted_until: until }).eq('id', targetUserId);
+      if (updateErr) console.error('제한 처리 실패:', updateErr);
+    }
+    alert('신고가 접수됐어요');
+    loadRestrictedUsers();
+    loadReports();
+  };
+
+  const unlockUser = async (nickname) => {
+    const { error } = await supabase.from('users').update({ is_restricted: false, restricted_until: null }).eq('nickname', nickname);
+    if (error) { console.error('제한 해제 실패:', error); return; }
+    loadRestrictedUsers();
+  };
+
+  /* ================= 유저-유저 실채팅 ================= */
+
+  const loadBlocked = async () => {
+    const { data, error } = await supabase.from('blocks').select('blocked_id').eq('blocker_id', currentUser.id);
+    if (error) { console.error('차단목록 조회 실패:', error); return; }
+    const ids = (data || []).map(b => b.blocked_id);
+    setBlockedIds(ids);
+    if (ids.length === 0) { setBlockedUsers([]); return; }
+    const { data: us, error: uerr } = await supabase.from('users').select('id, nickname').in('id', ids);
+    if (uerr) { console.error('차단 유저 정보 조회 실패:', uerr); return; }
+    setBlockedUsers(us || []);
+  };
+
+  const unblockUser = async (targetId) => {
+    const { error } = await supabase.from('blocks').delete().eq('blocker_id', currentUser.id).eq('blocked_id', targetId);
+    if (error) { alert('차단 해지 실패: ' + error.message); return; }
+    await loadBlocked();
+  };
+
+  const loadRooms = async () => {
+    const { data: memberRows, error: mErr } = await supabase.from('room_members').select('room_id').eq('user_id', currentUser.id);
+    if (mErr) { console.error('방 목록 조회 실패:', mErr); return; }
+    const roomIds = (memberRows || []).map(r => r.room_id);
+    if (roomIds.length === 0) { setRooms([]); return; }
+    const { data: roomRows, error: rErr } = await supabase.from('rooms').select('*').in('id', roomIds).order('created_at', { ascending: false });
+    if (rErr) { console.error('방 정보 조회 실패:', rErr); return; }
+    const enriched = await Promise.all((roomRows || []).map(async (r) => {
+      if (r.type === 'group') return { ...r, displayName: r.name || '그룹채팅' };
+      const { data: mem } = await supabase.from('room_members').select('user_id').eq('room_id', r.id).neq('user_id', currentUser.id).limit(1).maybeSingle();
+      if (!mem) return { ...r, displayName: '알수없음' };
+      const { data: u } = await supabase.from('users').select('nickname').eq('id', mem.user_id).maybeSingle();
+      return { ...r, displayName: u?.nickname || '알수없음', otherUserId: mem.user_id };
+    }));
+    setRooms(enriched);
+  };
+
+  const loadBrowseUsers = async () => {
+    const { data, error } = await supabase.from('users').select('id, nickname, age_group').eq('age_group', currentUser.age_group).neq('id', currentUser.id);
+    if (error) { console.error('유저 조회 실패:', error); return; }
+    setBrowseUsers((data || []).filter(u => !blockedIds.includes(u.id)));
+  };
+
+  const loadFriends = async () => {
+    const { data, error } = await supabase.from('friends').select('friend_id').eq('user_id', currentUser.id);
+    if (error) { console.error('친구 목록 조회 실패:', error); return; }
+    const ids = (data || []).map(f => f.friend_id);
+    if (ids.length === 0) { setFriends([]); return; }
+    const { data: us } = await supabase.from('users').select('id, nickname').in('id', ids);
+    setFriends(us || []);
+  };
+
+  const loadFriendRequests = async () => {
+    const { data, error } = await supabase.from('friend_requests').select('id, from_user').eq('to_user', currentUser.id).eq('status', 'pending');
+    if (error) { console.error('친구신청 조회 실패:', error); return; }
+    const fromIds = (data || []).map(r => r.from_user);
+    if (fromIds.length === 0) { setFriendRequests([]); return; }
+    const { data: us } = await supabase.from('users').select('id, nickname').in('id', fromIds);
+    const nameMap = {}; (us || []).forEach(u => { nameMap[u.id] = u.nickname; });
+    setFriendRequests((data || []).map(r => ({ id: r.id, from_user: r.from_user, nickname: nameMap[r.from_user] || '알수없음' })));
+  };
+
+  useEffect(() => {
+    if (view === 'userchat-list' && currentUser) {
+      loadBlocked();
+    }
+  }, [view, currentUser]);
+
+  useEffect(() => {
+    if (view === 'userchat-list' && currentUser) {
+      loadRooms(); loadFriends(); loadFriendRequests();
+      if (userChatTab === 'browse') loadBrowseUsers();
+    }
+  }, [view, currentUser, userChatTab, blockedIds]);
+
+  const openRoom = async (room) => {
+    // displayName/otherUserId가 없는 "원본" 방 객체로 들어올 수 있으니, 없으면 여기서 직접 채움
+    let enrichedRoom = room;
+    if (room.type === 'group') {
+      enrichedRoom = { ...room, displayName: room.name || '단체채팅' };
+    } else if (!room.otherUserId) {
+      const { data: mem } = await supabase.from('room_members').select('user_id').eq('room_id', room.id).neq('user_id', currentUser.id).limit(1).maybeSingle();
+      if (mem) {
+        const { data: u } = await supabase.from('users').select('nickname').eq('id', mem.user_id).maybeSingle();
+        enrichedRoom = { ...room, displayName: u?.nickname || '알수없음', otherUserId: mem.user_id };
+      } else {
+        enrichedRoom = { ...room, displayName: '알수없음' };
+      }
+    }
+    setActiveRoom(enrichedRoom);
+    setView('userchat-room');
+    const { data: msgs } = await supabase.from('messages').select('*').eq('room_id', room.id).order('created_at', { ascending: true }).limit(200);
+    setRoomMessages(msgs || []);
+    const { data: memberRows } = await supabase.from('room_members').select('user_id, users(nickname)').eq('room_id', room.id);
+    const nameMap = {};
+    (memberRows || []).forEach(m => { nameMap[m.user_id] = m.users?.nickname || '알수없음'; });
+    setRoomMemberNames(nameMap);
+    if (messagesChannelRef.current) supabase.removeChannel(messagesChannelRef.current);
+    messagesChannelRef.current = supabase.channel('room-' + room.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${room.id}` }, (payload) => {
+        setRoomMessages(prev => prev.some(m => m.id === payload.new.id) ? prev : [...prev, payload.new]);
+      }).subscribe();
+  };
+
+  useEffect(() => {
+    return () => { if (messagesChannelRef.current) supabase.removeChannel(messagesChannelRef.current); };
+  }, []);
+
+  const startDM = async (otherUserId) => {
+    const { data: myRooms } = await supabase.from('room_members').select('room_id').eq('user_id', currentUser.id);
+    const myRoomIds = (myRooms || []).map(r => r.room_id);
+    if (myRoomIds.length > 0) {
+      const { data: theirRooms } = await supabase.from('room_members').select('room_id').eq('user_id', otherUserId).in('room_id', myRoomIds);
+      if (theirRooms && theirRooms.length > 0) {
+        const { data: existing } = await supabase.from('rooms').select('*').in('id', theirRooms.map(t => t.room_id)).eq('type', 'dm').maybeSingle();
+        if (existing) { await openRoom(existing); return; }
+      }
+    }
+    const { data: room, error } = await supabase.from('rooms').insert({ type: 'dm', created_by: currentUser.id, age_group: currentUser.age_group }).select().single();
+    if (error) { alert('채팅방 생성 실패: ' + error.message); return; }
+    await supabase.from('room_members').insert([{ room_id: room.id, user_id: currentUser.id }, { room_id: room.id, user_id: otherUserId }]);
+    await loadRooms();
+    await openRoom(room);
+  };
+
+  const sendFriendRequest = async (toUserId) => {
+    const { error } = await supabase.from('friend_requests').insert({ from_user: currentUser.id, to_user: toUserId });
+    if (error) { alert(error.code === '23505' ? '이미 신청했어요' : '신청 실패: ' + error.message); return; }
+    alert('친구 신청을 보냈어요');
+  };
+
+  const respondFriendRequest = async (reqId, fromUserId, accept) => {
+    await supabase.from('friend_requests').update({ status: accept ? 'accepted' : 'rejected' }).eq('id', reqId);
+    if (accept) {
+      await supabase.from('friends').insert([{ user_id: currentUser.id, friend_id: fromUserId }, { user_id: fromUserId, friend_id: currentUser.id }]);
+    }
+    loadFriendRequests(); loadFriends();
+  };
+
+  const cancelMatching = async () => {
+    if (matchPollRef.current) clearInterval(matchPollRef.current);
+    matchPollRef.current = null;
+    setIsMatching(false);
+    if (currentUser) await supabase.from('matching_queue').delete().eq('user_id', currentUser.id);
+  };
+
+  const startRandomMatch = async () => {
+    setIsMatching(true);
+    await supabase.from('matching_queue').upsert({ user_id: currentUser.id, age_group: currentUser.age_group });
+    matchPollRef.current = setInterval(async () => {
+      const { data: stillQueued } = await supabase.from('matching_queue').select('user_id').eq('user_id', currentUser.id).maybeSingle();
+      if (!stillQueued) {
+        clearInterval(matchPollRef.current); matchPollRef.current = null;
+        setIsMatching(false);
+        await loadRooms();
+        setUserChatTab('rooms');
+        return;
+      }
+      const { data: candidates } = await supabase.from('matching_queue')
+        .select('user_id').eq('age_group', currentUser.age_group).neq('user_id', currentUser.id)
+        .not('user_id', 'in', `(${blockedIds.length ? blockedIds.join(',') : '00000000-0000-0000-0000-000000000000'})`)
+        .limit(1);
+      if (candidates && candidates.length > 0) {
+        const otherId = candidates[0].user_id;
+        clearInterval(matchPollRef.current); matchPollRef.current = null;
+        const { data: room, error } = await supabase.from('rooms').insert({ type: 'dm', created_by: currentUser.id, age_group: currentUser.age_group }).select().single();
+        if (!error) {
+          await supabase.from('room_members').insert([{ room_id: room.id, user_id: currentUser.id }, { room_id: room.id, user_id: otherId }]);
+          await supabase.from('matching_queue').delete().in('user_id', [currentUser.id, otherId]);
+        }
+        setIsMatching(false);
+        await loadRooms();
+        setUserChatTab('rooms');
+      }
+    }, 2000);
+  };
+
+  const toggleGroupPick = (id) => {
+    setGroupPickIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const createGroupRoom = async () => {
+    if (groupPickIds.length < 2) { alert('친구를 2명 이상 선택해주세요 (본인 포함 3명 이상이어야 단체채팅이에요)'); return; }
+    if (!groupName.trim()) { alert('채팅방 이름을 입력해주세요'); return; }
+    const { data: room, error } = await supabase.from('rooms').insert({ type: 'group', name: groupName.trim(), created_by: currentUser.id, age_group: currentUser.age_group }).select().single();
+    if (error) { alert('생성 실패: ' + error.message); return; }
+    const members = [currentUser.id, ...groupPickIds].map(uid => ({ room_id: room.id, user_id: uid }));
+    await supabase.from('room_members').insert(members);
+    setGroupPickIds([]); setGroupName('');
+    await loadRooms();
+    await openRoom(room);
+  };
+
+  const sendRoomMessage = async (text) => {
+    if (!text.trim() || !activeRoom) return;
+    if (activeRoom.type === 'dm' && blockedIds.includes(activeRoom.otherUserId)) { alert('차단한 유저와는 대화할 수 없어요'); return; }
+    if (isPersonalInfo(text)) { alert('개인정보로 의심되는 내용이 포함되어 있어 전송이 제한됐어요'); return; }
+    const now = Date.now();
+    const recent = recentSendTimes.filter(t => now - t < RATE_LIMIT_WINDOW_MS);
+    if (recent.length >= RATE_LIMIT_MAX_MSGS) { alert('메시지를 너무 빠르게 보내고 있어요. 잠시 후 다시 시도해주세요'); return; }
+    setRecentSendTimes([...recent, now]);
+    const { error } = await supabase.from('messages').insert({ room_id: activeRoom.id, sender_id: currentUser.id, content: text });
+    if (error) alert('전송 실패: ' + error.message);
+  };
+
+  const blockUser = async (targetId) => {
+    const { error } = await supabase.from('blocks').insert({ blocker_id: currentUser.id, blocked_id: targetId });
+    // 이미 차단한 상대라면(중복 키 오류, code 23505) 에러로 취급하지 않고 그냥 정리 절차를 계속 진행
+    if (error && error.code !== '23505') { alert('차단 실패: ' + error.message); return; }
+
+    // 이 유저와의 1:1 방에서 내 멤버십을 제거해서, 앞으로 이 방의 메시지를 못 받고(RLS로 차단) 못 보내게 함
+    if (activeRoom && activeRoom.type === 'dm' && activeRoom.otherUserId === targetId) {
+      await supabase.from('room_members').delete().eq('room_id', activeRoom.id).eq('user_id', currentUser.id);
+    }
+
+    alert('차단했어요. 더 이상 이 유저와 매칭/대화가 되지 않아요');
+    setActiveRoom(null);
+    setRoomMessages([]);
+    await loadBlocked();
+    await loadRooms();
+    setView('userchat-list');
+  };
+
+  /* ================= 렌더 ================= */
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* 상단바 */}
+      <header className="bg-white border-b border-slate-100 px-4 py-2.5 sticky top-0 z-20 flex items-center justify-between">
+        <button onClick={() => setView('home')} className="flex items-center gap-2">
+          <LogoIcon />
+          <h1 className="font-bold text-base text-slate-800">{APP_NAME}</h1>
+        </button>
+        <div className="flex items-center gap-2">
+          {view !== 'onboarding' && (
+            <button onClick={() => setAllowProfanity(!allowProfanity)}
+              className={`text-xs px-2.5 py-1 rounded-lg font-medium border ${allowProfanity ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+              {allowProfanity ? '🔥 허용' : '🌿 순화'}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* 하단/상단 탭 전환 (선택 및 채팅 화면류에서만) */}
+      {['select','custom','editPreset','chat','auth','userchat-list','userchat-room','report-board'].includes(view) && (
+        <div className="flex border-b border-slate-100">
+          <button onClick={() => { setMainTab('ai'); setView('select'); }}
+            className={`flex-1 py-2.5 text-sm font-semibold ${mainTab==='ai' ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}>AI와 대화</button>
+          <button onClick={enterUserChatTab}
+            className={`flex-1 py-2.5 text-sm font-semibold ${mainTab==='user' ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}>유저 채팅</button>
+        </div>
+      )}
+
+      <main className="flex-1 max-w-2xl w-full mx-auto flex flex-col">
+
+        {/* 홈 - 어떤 대화를 시작할지 고르는 첫 화면 */}
+        {view === 'home' && (
+          <div className="p-6 space-y-6">
+            <div>
+              <h2 className="text-2xl font-extrabold text-slate-900">어떤 대화를 시작할까요?</h2>
+              <p className="text-sm text-slate-500 mt-1.5">AI 페르소나, 1:1 다이렉트 채팅, 랜덤 매칭 중 원하는 대화를 선택하세요</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={() => { setMainTab('ai'); setView('select'); }}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-[#FEE500]/10 hover:bg-[#FEE500]/20 transition-colors">
+                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-lg mb-8">💬</div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-slate-900">AI와 대화</p>
+                    <p className="text-xs text-slate-500 mt-0.5">7가지 성격의 AI와 대화해요</p>
+                  </div>
+                  <span className="text-slate-400">→</span>
+                </div>
+              </button>
+
+              <button onClick={() => enterUserChatTab('browse')}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-lg mb-8">↔️</div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-slate-900">1:1 다이렉트 채팅</p>
+                    <p className="text-xs text-slate-500 mt-0.5">유저를 둘러보고 바로 채팅해요</p>
+                  </div>
+                  <span className="text-slate-400">→</span>
+                </div>
+              </button>
+
+              <button onClick={() => enterUserChatTab('matching')}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-lg mb-8">🎲</div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-slate-900">랜덤 매칭</p>
+                    <p className="text-xs text-slate-500 mt-0.5">모르는 사람과 바로 연결돼요</p>
+                  </div>
+                  <span className="text-slate-400">→</span>
+                </div>
+              </button>
+
+              <button onClick={enterCommunity}
+                className="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-lg mb-8">#</div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-slate-900">커뮤니티</p>
+                    <p className="text-xs text-slate-500 mt-0.5">익명으로 이야기를 남기고 나눠요</p>
+                  </div>
+                  <span className="text-slate-400">→</span>
+                </div>
+              </button>
+            </div>
+            <LegalFooterLinks onOpen={(v) => { setLegalReturnView('home'); setView(v); }} />
+          </div>
+        )}
+
+        {/* 0. 온보딩 */}
+        {view === 'onboarding' && (
+          <div className="max-w-sm mx-auto w-full p-8 text-center space-y-6 my-auto">
+            <div className="w-14 h-14 bg-[#FEE500]/25 rounded-2xl flex items-center justify-center mx-auto text-2xl">💬</div>
+            <h2 className="text-lg font-bold">대화 스타일 설정</h2>
+            <p className="text-sm text-slate-600">편하게 반말/욕설 섞어서 대화해도 괜찮으세요?</p>
+            <div className="space-y-2">
+              <button onClick={() => handleOnboardingChoice(true)} className="w-full py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">🔥 네, 편하게</button>
+              <button onClick={() => handleOnboardingChoice(false)} className="w-full py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold">🌿 아니요, 순화해서</button>
+            </div>
+          </div>
+        )}
+
+        {/* 1. 페르소나 선택 - 리스트형 */}
+        {view === 'select' && (
+          <div className="py-2">
+            <p className="text-xs text-slate-400 px-4 py-2">어떤 대화 상대와 말해볼까요?</p>
+            {getEffectivePersonaList().map(p => {
+              const override = editOverrides[p.id];
+              return (
+                <div key={p.id} className="flex items-center px-4 py-3 border-b border-slate-50 hover:bg-slate-50">
+                  <div onClick={() => handleSelectPersona(p)} className="flex items-center gap-3 flex-1 cursor-pointer">
+                    <div className="w-11 h-11 rounded-full flex items-center justify-center text-xl shrink-0" style={{backgroundColor: p.accent+'20', border:`2px solid ${p.accent}`}}>{p.emoji}</div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm">{override?.name || p.name}</p>
+                      <p className="text-xs text-slate-400 truncate">{p.tagline}</p>
+                    </div>
+                  </div>
+                  <button onClick={() => openEditPreset(p)} className="p-2 text-slate-300 hover:text-slate-600"><EditIcon /></button>
+                </div>
+              );
+            })}
+            {currentUser && customPersonas.length > 0 && (
+              <>
+                <p className="text-[11px] text-slate-400 px-4 pt-3 pb-1 font-semibold">내가 만든 페르소나</p>
+                {customPersonas.map(p => (
+                  <div key={p.id} className="flex items-center px-4 py-3 border-b border-slate-50 hover:bg-slate-50">
+                    <div onClick={() => startChatWithPersona(p)} className="flex items-center gap-3 flex-1 cursor-pointer">
+                      <div className="w-11 h-11 rounded-full flex items-center justify-center text-xl shrink-0" style={{backgroundColor: p.accent+'20', border:`2px solid ${p.accent}`}}>{p.emoji}</div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm">{p.name}</p>
+                        <p className="text-xs text-slate-400 truncate">{p.tagline}</p>
+                      </div>
+                    </div>
+                    <button onClick={() => { if (confirm(`"${p.name}" 페르소나를 삭제할까요? 대화 내용도 함께 사라져요.`)) deleteCustomPersona(p.id); }} className="p-2 text-slate-300 hover:text-rose-500"><TrashIcon /></button>
+                  </div>
+                ))}
+              </>
+            )}
+            <div onClick={() => setView('custom')} className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50">
+              <div className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center"><PlusIcon /></div>
+              <p className="font-bold text-sm text-slate-600">나만의 커스텀 페르소나 만들기</p>
+            </div>
+            <KakaoAdBanner unit={AD_UNITS.homeBottom} hide={isAdult !== true} />
+          </div>
+        )}
+
+        {/* 2. 커스텀 페르소나 만들기 */}
+        {view === 'custom' && (
+          <div className="p-5 space-y-4">
+            <div className="flex items-center gap-2"><button onClick={() => setView('select')}><BackIcon /></button><h2 className="font-bold">커스텀 페르소나</h2></div>
+            <form onSubmit={handleCreateCustomPersona} className="space-y-3">
+              <input required placeholder="이름 (예: 까칠한 과장님)" value={customTraits.name} onChange={e => setCustomTraits({...customTraits, name: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+              <textarea required rows={3} placeholder="성격/특징" value={customTraits.personality} onChange={e => setCustomTraits({...customTraits, personality: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+              <input placeholder="말투 특징 (선택)" value={customTraits.tone} onChange={e => setCustomTraits({...customTraits, tone: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+              <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-xl">실존 인물의 이름이나 특정 개인 식별 정보는 입력하지 마세요.</p>
+              <button type="submit" className="w-full py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">대화 시작하기</button>
+            </form>
+          </div>
+        )}
+
+        {/* 2-2. 프리셋 말투 수정 */}
+        {view === 'editPreset' && editTarget && (
+          <div className="p-5 space-y-4">
+            <div className="flex items-center gap-2"><button onClick={() => setView('select')}><BackIcon /></button><h2 className="font-bold">{editTarget.name} 수정</h2></div>
+            <form onSubmit={saveEditPreset} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-500">이름</label>
+                <input value={customTraits.name} onChange={e => setCustomTraits({...customTraits, name: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm mt-1" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-500">말투 조정 사항 (자유 입력)</label>
+                <textarea rows={3} placeholder="예: 존댓말로 해줘 / 이모티콘 많이 써줘" value={customTraits.tone} onChange={e => setCustomTraits({...customTraits, tone: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm mt-1" />
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => { resetEditPreset(editTarget.id); setView('select'); }} className="flex-1 py-3 border rounded-xl text-sm">원래대로</button>
+                <button type="submit" className="flex-1 py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">저장</button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* 3. AI 채팅 */}
+        {view === 'chat' && activePersona && (
+          <div className="flex-1 flex flex-col h-[calc(100vh-160px)]">
+            <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3 bg-white">
+              <button onClick={() => setView('select')}><BackIcon /></button>
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-base" style={{backgroundColor: activePersona.accent+'20'}}>{activePersona.emoji}</div>
+              <p className="font-bold text-sm">{activePersona.name}</p>
+            </div>
+            {!currentUser && (
+              <div className="px-4 py-1.5 bg-amber-50 border-b border-amber-100 text-[11px] text-amber-700 text-center">
+                로그인하면 대화가 저장돼서 나중에 이어갈 수 있어요 ·{' '}
+                <button onClick={() => { setMainTab('user'); setView('auth'); }} className="underline font-semibold">로그인</button>
+              </div>
+            )}
+            <div className="flex-1 p-4 overflow-y-auto space-y-1.5 bg-slate-50">
+              {messages.map((m, i) => (
+                <div key={i} className={`flex ${m.role==='user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-sm ${m.role==='user' ? 'bg-[#FEE500] text-slate-900 rounded-tr-sm' : 'rounded-tl-sm border'}`}
+                    style={m.role==='assistant' ? {backgroundColor: activePersona.accent+'14', borderColor: activePersona.accent+'30'} : {}}>
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+              {isLoading && <div className="text-xs text-slate-400 px-2">입력 중...</div>}
+              <div ref={chatEndRef} />
+            </div>
+            <form onSubmit={sendMessage} className="p-2.5 border-t bg-white flex gap-2">
+              <input value={inputMessage} onChange={e => setInputMessage(e.target.value)} placeholder="메시지 보내기..." className="flex-1 px-3.5 py-2 rounded-full border text-sm focus:outline-none" />
+              <button type="submit" disabled={!inputMessage.trim() || isLoading} className="bg-[#FEE500] disabled:bg-slate-200 text-slate-900 w-9 h-9 rounded-full flex items-center justify-center"><SendIcon /></button>
+            </form>
+          </div>
+        )}
+
+        {/* 유저채팅: 회원가입/로그인 */}
+        {view === 'auth' && (
+          <div className="max-w-sm mx-auto w-full p-8 space-y-4 my-auto">
+            <div className="flex border-b border-slate-100 mb-2">
+              <button onClick={() => { setAuthMode('login'); setAuthError(''); }} className={`flex-1 pb-2 text-sm font-semibold ${authMode==='login' ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}>로그인</button>
+              <button onClick={() => { setAuthMode('signup'); setAuthError(''); }} className={`flex-1 pb-2 text-sm font-semibold ${authMode==='signup' ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}>회원가입</button>
+            </div>
+            <p className="text-xs text-slate-500 text-center">유저 채팅은 계정이 필요해요. 안전한 이용을 위해 또래끼리만 매칭돼요</p>
+
+            {authMode === 'signup' ? (
+              <form onSubmit={handleSignup} className="space-y-2.5">
+                <input type="email" placeholder="이메일" value={authForm.email} onChange={e => setAuthForm({...authForm, email: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                <input type="password" placeholder="비밀번호 (6자 이상)" value={authForm.password} onChange={e => setAuthForm({...authForm, password: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                <input type="text" placeholder="닉네임" value={authForm.nickname} onChange={e => setAuthForm({...authForm, nickname: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                <input type="text" inputMode="numeric" placeholder="생년월일 6자리 (예: 000101)" maxLength={6} value={authForm.birth} onChange={e => setAuthForm({...authForm, birth: e.target.value.replace(/\D/g, '').slice(0, 6)})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                <label className="flex items-start gap-2 text-xs text-slate-500 pt-1">
+                  <input type="checkbox" checked={agreedToTerms} onChange={e => setAgreedToTerms(e.target.checked)} className="mt-0.5 shrink-0" />
+                  <span>
+                    <button type="button" onClick={() => { setLegalReturnView('auth'); setView('terms'); }} className="underline text-slate-700 font-medium">이용약관</button>
+                    {' '}및{' '}
+                    <button type="button" onClick={() => { setLegalReturnView('auth'); setView('privacy'); }} className="underline text-slate-700 font-medium">개인정보처리방침</button>
+                    에 동의합니다 (필수)
+                  </span>
+                </label>
+                {authError && <p className="text-xs text-rose-500">{authError}</p>}
+                <button type="submit" className="w-full py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">가입하고 시작하기</button>
+              </form>
+            ) : authMode === 'forgot' ? (
+              forgotSent ? (
+                <div className="space-y-3 text-center">
+                  <p className="text-sm text-slate-600">{forgotEmail}로 재설정 링크를 보냈어요. 메일함을 확인해주세요.</p>
+                  <button onClick={() => { setAuthMode('login'); setForgotSent(false); }} className="text-xs text-slate-900 underline">로그인으로 돌아가기</button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgotPassword} className="space-y-2.5">
+                  <p className="text-xs text-slate-500">가입할 때 쓴 이메일을 입력하면 비밀번호 재설정 링크를 보내드려요</p>
+                  <input type="email" placeholder="이메일" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                  {authError && <p className="text-xs text-rose-500">{authError}</p>}
+                  <button type="submit" className="w-full py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">재설정 링크 보내기</button>
+                  <button type="button" onClick={() => setAuthMode('login')} className="w-full text-xs text-slate-400 underline">로그인으로 돌아가기</button>
+                </form>
+              )
+            ) : (
+              <form onSubmit={handleLogin} className="space-y-2.5">
+                <input type="email" placeholder="이메일" value={authForm.email} onChange={e => setAuthForm({...authForm, email: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                <input type="password" placeholder="비밀번호" value={authForm.password} onChange={e => setAuthForm({...authForm, password: e.target.value})} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                {authError && <p className="text-xs text-rose-500">{authError}</p>}
+                <button type="submit" className="w-full py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">로그인</button>
+                <button type="button" onClick={() => { setAuthMode('forgot'); setAuthError(''); }} className="w-full text-xs text-slate-400 underline">비밀번호를 잊으셨나요?</button>
+              </form>
+            )}
+            <LegalFooterLinks onOpen={(v) => { setLegalReturnView('auth'); setView(v); }} />
+          </div>
+        )}
+
+        {/* 비밀번호 재설정 (이메일 링크로 진입) */}
+        {view === 'reset-password' && (
+          <div className="max-w-sm mx-auto w-full p-8 space-y-4 my-auto">
+            <h2 className="text-lg font-bold text-center">새 비밀번호 설정</h2>
+            <form onSubmit={handleSetNewPassword} className="space-y-2.5">
+              <input type="password" placeholder="새 비밀번호 (6자 이상)" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+              {authError && <p className="text-xs text-rose-500">{authError}</p>}
+              <button type="submit" className="w-full py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">비밀번호 변경하기</button>
+            </form>
+          </div>
+        )}
+
+        {/* 이용약관 */}
+        {view === 'terms' && (
+          <div>
+            <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3 bg-white sticky top-0">
+              <button onClick={() => setView(legalReturnView)}><BackIcon /></button>
+              <p className="font-bold text-sm">이용약관</p>
+            </div>
+            <div className="p-5"><LegalText text={TERMS_TEXT} /></div>
+          </div>
+        )}
+
+        {/* 개인정보처리방침 */}
+        {view === 'privacy' && (
+          <div>
+            <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3 bg-white sticky top-0">
+              <button onClick={() => setView(legalReturnView)}><BackIcon /></button>
+              <p className="font-bold text-sm">개인정보처리방침</p>
+            </div>
+            <div className="p-5"><LegalText text={PRIVACY_TEXT} /></div>
+          </div>
+        )}
+
+        {/* 유저채팅: 목록/둘러보기/친구/매칭/단체채팅생성 */}
+        {view === 'userchat-list' && (
+          <div>
+            <div className="flex items-center justify-between px-4 py-2 bg-slate-50 border-b border-slate-100">
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <span>{currentUser?.nickname}로 접속중</span>
+                {friendRequests.length > 0 && <span className="text-rose-500 font-semibold">친구신청 {friendRequests.length}건</span>}
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={() => { setLegalReturnView('userchat-list'); setView('terms'); }} className="text-xs text-slate-400 underline">약관</button>
+                <button onClick={() => { setLegalReturnView('userchat-list'); setView('privacy'); }} className="text-xs text-slate-400 underline">방침</button>
+                <button onClick={handleLogout} className="text-xs text-slate-400 underline">로그아웃</button>
+              </div>
+            </div>
+
+            <div className="flex border-b border-slate-100 text-xs overflow-x-auto">
+              {[
+                { id: 'rooms', label: '채팅목록' },
+                { id: 'browse', label: '유저 둘러보기' },
+                { id: 'friends', label: `친구/신청${friendRequests.length ? `(${friendRequests.length})` : ''}` },
+                { id: 'matching', label: '랜덤 매칭' },
+                { id: 'group', label: '단체채팅 만들기' },
+                { id: 'blocked', label: `차단목록${blockedUsers.length ? `(${blockedUsers.length})` : ''}` },
+              ].map(t => (
+                <button key={t.id} onClick={() => setUserChatTab(t.id)}
+                  className={`px-3.5 py-2.5 whitespace-nowrap font-semibold ${userChatTab === t.id ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 채팅목록 */}
+            {userChatTab === 'rooms' && (
+              <div>
+                {rooms.length === 0 && <p className="text-xs text-slate-400 text-center py-8">아직 채팅방이 없어요. 유저 둘러보기나 랜덤 매칭으로 시작해보세요</p>}
+                {rooms.map(r => (
+                  <div key={r.id} onClick={() => openRoom(r)} className="flex items-center gap-3 px-4 py-3 border-b border-slate-50 cursor-pointer hover:bg-slate-50">
+                    <div className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-lg">{r.type === 'group' ? '👥' : '👤'}</div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-sm">{r.displayName}{r.type === 'group' && <span className="text-[10px] text-slate-400 ml-1">단체채팅</span>}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 유저 둘러보기 */}
+            {userChatTab === 'browse' && (
+              <div>
+                {browseUsers.length === 0 && <p className="text-xs text-slate-400 text-center py-8">둘러볼 유저가 아직 없어요</p>}
+                {browseUsers.map(u => (
+                  <div key={u.id} className="flex items-center gap-3 px-4 py-3 border-b border-slate-50">
+                    <div className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-lg">👤</div>
+                    <p className="font-bold text-sm flex-1">{u.nickname}</p>
+                    <button onClick={() => sendFriendRequest(u.id)} className="text-xs px-2.5 py-1.5 border rounded-lg text-slate-500">친구신청</button>
+                    <button onClick={() => startDM(u.id)} className="text-xs px-2.5 py-1.5 bg-[#FEE500] text-slate-900 rounded-lg">채팅</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 친구/신청 */}
+            {userChatTab === 'friends' && (
+              <div>
+                {friendRequests.length > 0 && (
+                  <div className="px-4 pt-3">
+                    <p className="text-xs font-semibold text-slate-500 mb-1">받은 친구신청</p>
+                    {friendRequests.map(r => (
+                      <div key={r.id} className="flex items-center gap-2 py-2 border-b border-slate-50">
+                        <p className="text-sm flex-1">{r.nickname}</p>
+                        <button onClick={() => respondFriendRequest(r.id, r.from_user, true)} className="text-xs px-2.5 py-1.5 bg-[#FEE500] text-slate-900 rounded-lg">수락</button>
+                        <button onClick={() => respondFriendRequest(r.id, r.from_user, false)} className="text-xs px-2.5 py-1.5 border rounded-lg text-slate-500">거절</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="px-4 pt-3">
+                  <p className="text-xs font-semibold text-slate-500 mb-1">내 친구</p>
+                  {friends.length === 0 && <p className="text-xs text-slate-400 py-4">아직 친구가 없어요</p>}
+                  {friends.map(f => (
+                    <div key={f.id} className="flex items-center gap-2 py-2 border-b border-slate-50">
+                      <p className="text-sm flex-1">{f.nickname}</p>
+                      <button onClick={() => startDM(f.id)} className="text-xs px-2.5 py-1.5 bg-[#FEE500] text-slate-900 rounded-lg">채팅</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 랜덤 매칭 */}
+            {userChatTab === 'matching' && (
+              <div className="flex flex-col items-center justify-center py-12 px-6 text-center gap-3">
+                <p className="text-sm text-slate-500">버튼을 누르면 같은 또래 중 대기 중인 아무나와 자동으로 채팅방이 만들어져요</p>
+                {!isMatching ? (
+                  <button onClick={startRandomMatch} className="px-6 py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">매칭 시작</button>
+                ) : (
+                  <div className="flex flex-col items-center gap-2">
+                    <p className="text-xs text-amber-600 animate-pulse">상대를 찾는 중...</p>
+                    <button onClick={cancelMatching} className="px-6 py-2.5 border rounded-xl text-sm text-slate-500">취소</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 단체채팅 만들기 */}
+            {userChatTab === 'group' && (
+              <div className="p-4 space-y-3">
+                <input value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="단체채팅 이름" className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                <p className="text-xs font-semibold text-slate-500">참여시킬 친구 선택 (2명 이상)</p>
+                {friends.length === 0 && <p className="text-xs text-slate-400">먼저 친구를 만들어야 단체채팅을 만들 수 있어요</p>}
+                {friends.map(f => (
+                  <label key={f.id} className="flex items-center gap-2 py-1.5 text-sm cursor-pointer">
+                    <input type="checkbox" checked={groupPickIds.includes(f.id)} onChange={() => toggleGroupPick(f.id)} />
+                    {f.nickname}
+                  </label>
+                ))}
+                <button onClick={createGroupRoom} className="w-full py-3 bg-[#FEE500] text-slate-900 rounded-xl text-sm font-medium">단체채팅 만들기</button>
+              </div>
+            )}
+
+            {/* 차단목록 */}
+            {userChatTab === 'blocked' && (
+              <div className="p-4">
+                {blockedUsers.length === 0 && <p className="text-xs text-slate-400 text-center py-8">차단한 유저가 없어요</p>}
+                {blockedUsers.map(u => (
+                  <div key={u.id} className="flex items-center gap-2 py-2 border-b border-slate-50">
+                    <p className="text-sm flex-1">{u.nickname}</p>
+                    <button onClick={() => unblockUser(u.id)} className="text-xs px-2.5 py-1.5 border rounded-lg text-slate-500">차단 해지</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button onClick={() => setView('report-board')} className="text-xs text-slate-400 px-4 py-3 underline">신고게시판 (관리자용)</button>
+            <KakaoAdBanner unit={AD_UNITS.userChatBottom} hide={currentUser?.age_group !== 'adult'} />
+          </div>
+        )}
+
+        {/* 유저채팅: 실제 채팅방 */}
+        {view === 'userchat-room' && activeRoom && (
+          <div className="flex-1 flex flex-col h-[calc(100vh-160px)]">
+            <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-white">
+              <div className="flex items-center gap-3">
+                <button onClick={() => setView('userchat-list')}><BackIcon /></button>
+                <p className="font-bold text-sm">{activeRoom.displayName}</p>
+              </div>
+              {activeRoom.type === 'dm' && activeRoom.otherUserId && (
+                <div className="flex items-center gap-3">
+                  <button onClick={() => {
+                    const reason = prompt('신고 사유를 자유롭게 입력해주세요');
+                    if (reason && reason.trim()) reportUser(activeRoom.otherUserId, reason.trim());
+                  }} className="flex items-center gap-1 text-xs text-slate-400"><FlagIcon />신고</button>
+                  <button onClick={() => blockUser(activeRoom.otherUserId)} className="text-xs text-slate-400">차단</button>
+                </div>
+              )}
+            </div>
+            <div className="flex-1 p-4 overflow-y-auto space-y-1.5 bg-slate-50">
+              {roomMessages.map((m) => (
+                <div key={m.id} className={`flex ${m.sender_id === currentUser.id ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-sm ${m.sender_id === currentUser.id ? 'bg-[#FEE500] text-slate-900 rounded-tr-sm' : 'bg-white border rounded-tl-sm'}`}>
+                    {activeRoom.type === 'group' && m.sender_id !== currentUser.id && (
+                      <p className="text-[10px] text-slate-400 mb-0.5">{roomMemberNames[m.sender_id] || '알수없음'}</p>
+                    )}
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+            <UserChatInput disabled={isUserRestricted(currentUser?.nickname)} onSend={(t) => sendRoomMessage(t)} />
+          </div>
+        )}
+
+        {/* 신고게시판 */}
+        {view === 'report-board' && (
+          <div className="p-4">
+            <div className="flex items-center gap-2 mb-3"><button onClick={() => setView('userchat-list')}><BackIcon /></button><h2 className="font-bold text-sm">신고게시판</h2></div>
+            {reports.length === 0 && <p className="text-xs text-slate-400">아직 신고 내역이 없어요</p>}
+            {reports.map((r, i) => (
+              <div key={i} className="border-b border-slate-100 py-2 text-xs flex items-center justify-between">
+                <div><p className="font-semibold">{r.targetNickname}</p><p className="text-slate-400">{r.reason} · {new Date(r.time).toLocaleString()}</p></div>
+              </div>
+            ))}
+            {Object.keys(restrictedUsers).filter(n => isUserRestricted(n)).length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-semibold mb-2">이용 제한된 유저</p>
+                {Object.keys(restrictedUsers).filter(n => isUserRestricted(n)).map(n => (
+                  <div key={n} className="flex items-center justify-between text-xs py-1.5">
+                    <span>{n}</span>
+                    <button onClick={() => unlockUser(n)} className="text-slate-900 underline">제한 해제</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 커뮤니티: 글 목록 + 글쓰기 */}
+        {view === 'community' && (
+          <div className="p-4">
+            <div className="flex items-center gap-2 mb-3"><button onClick={() => setView('home')}><BackIcon /></button><h2 className="font-bold text-sm">커뮤니티</h2></div>
+            <div className="mb-4 space-y-2">
+              <textarea value={newPostText} onChange={e => setNewPostText(e.target.value)} placeholder="익명으로 이야기를 남겨보세요"
+                rows={3} className="w-full px-3 py-2.5 rounded-xl border text-sm resize-none" />
+              <button onClick={submitCommunityPost} disabled={!newPostText.trim()} className="w-full py-2.5 bg-[#FEE500] disabled:bg-slate-200 text-slate-900 rounded-xl text-sm font-medium">익명으로 올리기</button>
+            </div>
+            {communityPosts.length === 0 && <p className="text-xs text-slate-400 text-center py-8">아직 올라온 글이 없어요. 첫 글을 남겨보세요</p>}
+            {communityPosts.map(p => (
+              <button key={p.id} onClick={() => openCommunityPost(p)} className="w-full text-left border-b border-slate-100 py-3">
+                <p className="text-sm text-slate-800 line-clamp-2">{p.content}</p>
+                <p className="text-xs text-slate-400 mt-1">익명 · {new Date(p.created_at).toLocaleString()} · 댓글 {p.commentCount}</p>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* 커뮤니티: 글 상세 + 댓글 */}
+        {view === 'community-post' && activeCommunityPost && (
+          <div className="flex-1 flex flex-col">
+            <div className="flex items-center gap-2 p-4 pb-2"><button onClick={() => setView('community')}><BackIcon /></button><h2 className="font-bold text-sm">글 보기</h2></div>
+            <div className="px-4 pb-4 border-b border-slate-100">
+              <p className="text-sm text-slate-800 whitespace-pre-wrap">{activeCommunityPost.content}</p>
+              <div className="flex items-center justify-between mt-2">
+                <p className="text-xs text-slate-400">익명 · {new Date(activeCommunityPost.created_at).toLocaleString()}</p>
+                <div className="flex gap-2">
+                  {activeCommunityPost.author_id === currentUser?.id ? (
+                    <button onClick={() => { if (confirm('이 글을 삭제할까요? 댓글도 함께 삭제돼요')) deleteCommunityPost(activeCommunityPost.id); }} className="text-xs text-slate-400 underline">삭제</button>
+                  ) : (
+                    <button onClick={() => {
+                      const reason = prompt('신고 사유를 자유롭게 입력해주세요');
+                      if (reason && reason.trim()) reportUser(activeCommunityPost.author_id, reason.trim());
+                    }} className="text-xs text-slate-400 underline">신고</button>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-2 space-y-3">
+              {communityComments.length === 0 && <p className="text-xs text-slate-400 text-center py-6">첫 댓글을 남겨보세요</p>}
+              {communityComments.map(c => (
+                <div key={c.id} className="text-sm">
+                  <p className="text-xs font-semibold text-slate-500">{anonLabelFor(c.author_id)}</p>
+                  <p className="text-slate-800">{c.content}</p>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={e => { e.preventDefault(); submitComment(); }} className="p-2.5 border-t bg-white flex gap-2">
+              <input value={newCommentText} onChange={e => setNewCommentText(e.target.value)} placeholder="댓글 달기..." className="flex-1 px-3.5 py-2 rounded-full border text-sm focus:outline-none" />
+              <button type="submit" disabled={!newCommentText.trim()} className="bg-[#FEE500] disabled:bg-slate-200 text-slate-900 w-9 h-9 rounded-full flex items-center justify-center"><SendIcon /></button>
+            </form>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function UserChatInput({ onSend, disabled }) {
+  const [val, setVal] = useState('');
+  return (
+    <form onSubmit={e => { e.preventDefault(); if(!disabled){ onSend(val); setVal(''); } }} className="p-2.5 border-t bg-white flex gap-2">
+      <input value={val} onChange={e => setVal(e.target.value)} disabled={disabled} placeholder={disabled ? '이용이 제한된 상대예요' : '메시지 보내기...'} className="flex-1 px-3.5 py-2 rounded-full border text-sm focus:outline-none disabled:bg-slate-100" />
+      <button type="submit" disabled={!val.trim() || disabled} className="bg-[#FEE500] disabled:bg-slate-200 text-slate-900 w-9 h-9 rounded-full flex items-center justify-center"><SendIcon /></button>
+    </form>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+window.__loadSupabase()
+  .then(() => {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    root.render(<App />);
+  })
+  .catch((e) => {
+    console.error('Supabase 초기화 실패:', e);
+    root.render(<App supabaseInitError={e.message} />);
+  });
+</script>
+</body>
+</html>
